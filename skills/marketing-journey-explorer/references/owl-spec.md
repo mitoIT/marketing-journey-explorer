@@ -1,14 +1,16 @@
-# Owl spec (current: v0.1.0)
+# Owl spec (current: v0.2.0)
 
-Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/journey-template.html`. Low-poly, flat-shaded, built from three.js primitives and convex hulls. The owl faces **-z**, the flight direction. The chase camera is behind it, so the back, wings and tail are what you see; the face shows during the barrel roll, in the 2D map and when the camera orbits.
+Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/journey-template.html`. Procedural: three.js primitives, convex-hull underlays and generated feather meshes. The owl faces **-z**, the flight direction. The chase camera is behind it, so the back, wings and tail are what you see; the face shows during the barrel roll, in the 2D map and when the camera orbits.
 
-## Look (snowy owl)
-- Body: icosahedron scaled (0.58, 0.56, 1.0), per-face vertex colours: mostly white `#fbf9f5`, sparse brown barring (`#5a4638`, `#a08a76`) mainly on the back.
-- Head: round skull, no ear tufts, flecked crown, yellow emissive eyes (`#f2c21b`) with black pupils and glints, small black beak. Head rotation.y is 0 plus a gentle ±0.2 sway.
-- Wings: three hinged segments (root → mid → tip). Root and mid are white hulls with a few brown spots. The tip has 8 long fingered primaries (white/cream alternating) with dark cross-bars at 50% and 74% of their length.
-- Tail: 7 fanned feathers with dark bars at 45/70/90%.
-- Legs: feathered white, black talons.
-- Warm backlit glow: white materials have a small amber emissive (0.14–0.26) to echo the orange rim light of the reference photo.
+## Look (snowy owl, tier 2: procedural semi-realistic)
+Everything is generated in code; no external assets, so the template stays a single file (~0.8 MB).
+- **Feathers:** real feather meshes (`featherGeo`: curved, tapered, rounded tip, smooth normals), textured with canvas-generated barb/bar textures (`plain`, `chev`, `spot`, `band`, `tail`) and a shared bump map (`bumpScale` 1.2).
+- **Body:** smooth cream underlay + ~620 instanced feathers shingled in overlapping rows (tilt 0.38 rad). Brown chevron barring is mostly on the back/flanks (`chev` on ~50% of dorsal feathers); the belly is mostly clean white.
+- **Head:** smooth skull + ~300 small feathers, no ear tufts. Facial-disc feathers radiate away from the beak; none cover the eyes. Crown carries chevron flecks. Yellow emissive eyes with black pupils, lids and glints; small black beak. Head rotation.y is 0 plus a gentle ±0.2 sway.
+- **Wings:** three hinged segments (root → mid → tip). Root/mid are cream hull underlays covered with 4 overlapping instanced rows of covert/secondary feathers (`wingRows`); the trailing two rows carry the dark bars. The tip has 9 long primaries in two layers (banded upper, spotted lower), width 0.25.
+- **Tail:** 9 fanned feathers with three dark cross-bars, alternately lifted 0.012 for layering.
+- **Legs:** smooth feathered ellipsoids with shaggy feather tufts and dark talons.
+- **Backlit glow:** feather materials add a warm fresnel rim (`vec3(1,.58,.22) * pow(1-|N·V|, 2.2) * 0.55`) via `onBeforeCompile`, plus a tiny amber emissive, echoing the orange rim light in the reference photo.
 - Overall scale 1.1.
 
 ## Animation
@@ -20,4 +22,4 @@ Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/
 - Wings are mirrored with `shoulder.scale.x = ±1`; segments lag in phase (-0.75, -1.5 rad) so the beat ripples outward.
 
 ## Tuning knobs
-`ROLL_SECS`, hover amplitude/frequency in the `let amp = ...` line, `dih`, tail and feet rotations, feather count `NF`, material emissive values.
+`ROLL_SECS`, hover amplitude/frequency in the `let amp = ...` line, `dih`, tail and feet rotations, feather counts (`coat` count, `wingRows` rows, `NF`), `bumpScale`, rim-glow strength, material emissive values.
