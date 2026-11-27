@@ -5293,7 +5293,7 @@ function setPanel(i) {
 let sSmooth = 0, sEff = 0, sPrev = 0, firstFrame = true, mx = 0, my = 0, smx = 0, smy = 0;
 let camYaw = 0, camPitch = 0; const hvC = V3();   // chase-camera heading (follows camHeading, not the owl's own facing)
 let facing = -1, yaw = 0, pitch = 0, roll = 0, speed = 0, prevX = 0, camReady = false, prevYaw = 0, prevSpeed = 0, accelS = 0, wingPhase = 0, hovS = 0, rollP = 1, rollDir = 1, rollCD = 0;
-const ROLL_SECS = 0.9; // barrel-roll duration when the flight direction reverses
+const ROLL_SECS = 0.9; // length of the turn-around wing-beat burst (the turn itself is a plain yaw pivot)
 addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
 const clock = new THREE.Clock(); let time = 0;
 const shipPos = V3(0, 0, 0), tan = V3(), hv = V3(), fwd = V3(), camWant = V3(), lookWant = V3(), tmp = V3();
@@ -5448,8 +5448,8 @@ function frame() {
   rollCD = Math.max(0, rollCD - dt);
   if (isMap()) { if (Math.abs(dsdt) > 0.12) { heading = dsdt > 0 ? 1 : -1; camHeading = heading; } }   // 2D view: owl simply points the way it moves
   else if (!flying) heading = -camHeading;                                                          // at rest the owl faces the camera
-  if (heading !== facing) {              // turned around → barrel roll (skipped for reduced motion; cooldown stops re-firing)
-    if (!reduceMotion && !firstFrame && rollCD <= 0 && rollP >= 1) { rollP = 0; rollDir = heading; rollCD = ROLL_SECS * 0.6; }
+  if (heading !== facing) {              // turn around: a simple pivot, alternating left then right each time
+    if (!firstFrame) { rollDir = -rollDir; if (!reduceMotion) { yaw += rollDir * 0.06; rollP = 0; } }   // the nudge picks the side; yaw then eases round (banking into it)
     facing = heading;
   }
   updateWaitCD();
@@ -5467,8 +5467,7 @@ function frame() {
   const yawRate = angDiff(prevYaw, yaw) / Math.max(dt, 1e-3); prevYaw = yaw;
   const bankWant = clamp(-latV * 0.07 - yawRate * 0.32, -0.95, 0.95);
   roll += (bankWant - roll) * (1 - Math.exp(-dt * 5));
-  const rollE = rollP * rollP * (3 - 2 * rollP);
-  shipBank.rotation.z = roll * (reduceMotion ? 0.4 : 1) + rollDir * Math.PI * 2 * rollE * (rollP < 1 ? 1 : 0); // barrel roll on reversal
+  shipBank.rotation.z = roll * (reduceMotion ? 0.4 : 1);            // bank into turns
   shipBank.rotation.x = 0.85 * hovS - 0.26 * (1 - hovS);         // hover: tilted well back, flaring to land; moving: leaning forward
   // wing cycle: gentle idle flap → glide when cruising → strong flaps when scrolling fast / accelerating
   const accel = (speed - prevSpeed) / Math.max(dt, 1e-3); prevSpeed = speed; accelS += (accel - accelS) * (1 - Math.exp(-dt * 6));

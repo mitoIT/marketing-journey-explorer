@@ -1,4 +1,4 @@
-# Owl spec (current: v0.4.0)
+# Owl spec (current: v0.5.0)
 
 Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/journey-template.html`. Procedural: three.js primitives, convex-hull underlays and generated feather meshes. The model faces **-z**. At rest the owl hovers **facing the camera** (flapping, claws down, tilted back as if about to land), so its eyes and ear tufts are the focus. While flying away from the camera you see its back, wings and tail.
 
@@ -18,7 +18,7 @@ Everything is generated in code; no external assets, so the template stays a sin
 - **Hover** (`hovS` = 1): wing amplitude 0.62, 1.7 Hz, dihedral base 0.82 so wings beat between ~0.2 and ~1.4 rad (near vertical to flat); tail fanned wider (x scale 1.4) and dropped (+0.42 rad); claws reaching down and slightly forward (+0.45 rad hip, talons pointing down); body tilted well back (nose up 0.85 rad ≈ 49°) like a landing flare.
 - **Cruise** (`hovS` → 0): calm flap, amplitude 0.28 at 1.5 Hz, legs swept back with claws up (-2.1 rad hip), body leaning forward (-0.26 rad).
 - **Fast scroll**: `hard` raises amplitude to 0.85 and frequency to 3.4 Hz with wing sweep; it overrides hover tail/dihedral.
-- **Reversal barrel roll**: when `facing` flips, a 0.9 s eased 360° roll about the flight axis (`shipBank.rotation.z`), direction follows the new facing, with a wing-beat burst (`hard += 0.7·sin(π·t)`). A 1.15 s cooldown prevents jitter retriggering. Skipped under `prefers-reduced-motion` and on the first frame. The rig's yaw still turns 180° so the camera swings to follow.
+- **Turn-around pivot** (replaces the old barrel roll): when `facing` flips the owl simply yaws round, banking into the turn (`bankWant` from yaw rate) with a short wing-beat burst (`hard += 0.7·sin(π·t)`, `ROLL_SECS` 0.9 s). The side alternates left, right, left… (`rollDir` flips each turn; a 0.06 rad nudge to `yaw` picks the shortest-path side). No roll; reduced motion snaps the turn.
 - Wings are mirrored with `shoulder.scale.x = ±1`; segments lag in phase (-0.75, -1.5 rad) so the beat ripples outward.
 
 ## Tuning knobs
@@ -27,9 +27,9 @@ Everything is generated in code; no external assets, so the template stays a sin
 ## Navigation / pacing (first-person view)
 State: `camHeading` (±1, the way the camera looks; +1 = forward along the journey by default) and `heading` (the way the owl faces). At rest `heading = -camHeading`, i.e. the owl faces the camera.
 One scroll gesture (wheel notch, trackpad swipe, touch swipe, arrow/Page/Space key, dot click) calls `launch(dir, target)`:
-- **dir === camHeading** (forward by default): the owl turns away from the camera (barrel roll, `TURN_DELAY` 450 ms), flies to the neighbouring step and the camera stays put.
+- **dir === camHeading** (forward by default): the owl turns away from the camera (a simple pivot, `TURN_DELAY` 450 ms), flies to the neighbouring step and the camera stays put.
 - **dir !== camHeading** (backward by default): the owl already faces that way, so it dives straight toward the screen while the camera swings round (`camHeading` flips) to chase it.
-- On landing the owl turns back to face the camera (`heading = -camHeading`, another barrel roll).
+- On landing the owl turns back to face the camera (`heading = -camHeading`, another pivot).
 - Flights tween the scroll position over `FLIGHT_SECS` (3.2 s, sine ease; multi-step jumps scale the duration). Gestures while flying are ignored; trackpad inertia counts as one gesture (140 ms pause = new gesture). The ends of the journey ignore further gestures in that direction.
 - The camera follows the rail tangent along `camHeading` (`camYaw`, eased 2.4–5 /s, slower for big swings). The 2D map view keeps normal scrolling and the owl simply points the way it moves.
 - Tune with `FLIGHT_SECS`, `TURN_DELAY`, `ROLL_SECS`; yaw smoothing is 3.2/s.
