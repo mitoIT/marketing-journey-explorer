@@ -1,6 +1,6 @@
-# Owl spec (current: v0.3.0)
+# Owl spec (current: v0.4.0)
 
-Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/journey-template.html`. Procedural: three.js primitives, convex-hull underlays and generated feather meshes. The owl faces **-z**, the flight direction. The chase camera is behind it, so the back, wings and tail are what you see; the face shows during the barrel roll, in the 2D map and when the camera orbits.
+Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/journey-template.html`. Procedural: three.js primitives, convex-hull underlays and generated feather meshes. The model faces **-z**. At rest the owl hovers **facing the camera** (flapping, claws down, tilted back as if about to land), so its eyes and ear tufts are the focus. While flying away from the camera you see its back, wings and tail.
 
 ## Look (snowy owl, tier 2: procedural semi-realistic)
 Everything is generated in code; no external assets, so the template stays a single file (~0.8 MB).
@@ -25,9 +25,11 @@ Everything is generated in code; no external assets, so the template stays a sin
 `ROLL_SECS`, hover amplitude/frequency in the `let amp = ...` line, `dih`, tail and feet rotations, feather counts (`coat` count, `wingRows` rows, `NF`), `bumpScale`, rim-glow strength, material emissive values.
 
 ## Navigation / pacing (first-person view)
-One scroll gesture (wheel notch, trackpad swipe, touch swipe, arrow/Page/Space key) is one command, handled by `command(dir)`:
-- Facing the way you scrolled: `flyTo(step ± 1)` tweens the scroll position over `FLIGHT_SECS` (3.2 s, sine ease) so the owl flies slowly to the neighbouring step and stops there. Multi-step jumps (dots, Home/End) scale the duration.
-- Facing the other way: the owl only turns around (`heading` flips, yaw turn plus barrel roll, no movement). Scroll again to fly.
-- Gestures while flying or rolling are ignored; trackpad inertia counts as one gesture (140 ms pause = new gesture). Ends of the journey ignore further gestures in that direction.
-- The 2D map view keeps normal scrolling, and the heading follows the scroll direction there.
-- Yaw smoothing rate is 3.2/s (slower turns). Tune pace with `FLIGHT_SECS`, `ROLL_SECS`.
+State: `camHeading` (±1, the way the camera looks; +1 = forward along the journey by default) and `heading` (the way the owl faces). At rest `heading = -camHeading`, i.e. the owl faces the camera.
+One scroll gesture (wheel notch, trackpad swipe, touch swipe, arrow/Page/Space key, dot click) calls `launch(dir, target)`:
+- **dir === camHeading** (forward by default): the owl turns away from the camera (barrel roll, `TURN_DELAY` 450 ms), flies to the neighbouring step and the camera stays put.
+- **dir !== camHeading** (backward by default): the owl already faces that way, so it dives straight toward the screen while the camera swings round (`camHeading` flips) to chase it.
+- On landing the owl turns back to face the camera (`heading = -camHeading`, another barrel roll).
+- Flights tween the scroll position over `FLIGHT_SECS` (3.2 s, sine ease; multi-step jumps scale the duration). Gestures while flying are ignored; trackpad inertia counts as one gesture (140 ms pause = new gesture). The ends of the journey ignore further gestures in that direction.
+- The camera follows the rail tangent along `camHeading` (`camYaw`, eased 2.4–5 /s, slower for big swings). The 2D map view keeps normal scrolling and the owl simply points the way it moves.
+- Tune with `FLIGHT_SECS`, `TURN_DELAY`, `ROLL_SECS`; yaw smoothing is 3.2/s.

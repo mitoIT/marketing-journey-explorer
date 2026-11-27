@@ -1,6 +1,6 @@
 # Marketing Journey Explorer
 
-A Claude Code plugin with one skill that turns a marketing automation, customer journey or any step-by-step workflow into a single, self-contained interactive HTML page. A snowy owl flies through each step as a glowing hoop across an alpine sky: scroll once to fly to the next step; scroll the other way and the owl barrel-rolls around first, then flies back on the next scroll, and when it stands still it hovers and flaps its wings. A 2D side view shows the same journey as a flowchart.
+A Claude Code plugin with one skill that turns a marketing automation, customer journey or any step-by-step workflow into a single, self-contained interactive HTML page. A snowy owl flies through each step as a glowing hoop across an alpine sky: the owl hovers facing you; scroll forward and it turns and flies to the next step, scroll backward and it dives toward the screen while the camera swings round to chase it, and when it stands still it hovers and flaps its wings. A 2D side view shows the same journey as a flowchart.
 
 ## Install
 ```bash

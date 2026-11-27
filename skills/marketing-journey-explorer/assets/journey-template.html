@@ -4878,13 +4878,15 @@ function layoutTrack() {
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
 }
 let settling = false, settleTimer = 0;
-/* One scroll gesture = one decision (first-person view):
-   - facing the way you scrolled → the owl flies, unhurried, to the neighbouring step and stops there
-   - facing the other way        → the owl first just turns around (barrel roll); scroll again to fly
-   The scroll position is tweened by us (not by the wheel) so the flight is always smooth and slow. */
+/* Navigation (first-person view). At rest the owl hovers FACING THE CAMERA (flapping, claws down, tilted back as if about to land).
+   One scroll gesture = one flight to the neighbouring step:
+   - scroll the way the camera is looking (forward by default): the owl turns away from the camera, flies on and the camera stays
+   - scroll the other way: the owl dives toward the screen (it already faces that way) and the camera swings round to chase it
+   After landing it turns back to face the camera. The scroll position is tweened by us (not the wheel) so flights are smooth and slow. */
 const FLIGHT_SECS = 3.2;                 // seconds to fly between neighbouring steps (bigger = slower owl)
-let heading = 1, flying = false, flightRaf = 0;
-function flyTo(i, snap) {
+const TURN_DELAY = 450;                  // ms the owl spends turning away from the camera before it sets off
+let heading = -1, camHeading = 1, flying = false, flightRaf = 0;   // heading = way the owl faces (±1); camHeading = way the camera looks
+function flyTo(i, snap, delay = 0) {
   i = clamp(i, 0, N - 1);
   const from = scrollY, to = (i / (N - 1)) * maxScroll;
   cancelAnimationFrame(flightRaf);
@@ -4895,26 +4897,29 @@ function flyTo(i, snap) {
   }
   const hops = Math.abs(to - from) / (maxScroll / Math.max(N - 1, 1));
   const dur = clamp(FLIGHT_SECS * (1 + 0.3 * (hops - 1)), FLIGHT_SECS * 0.6, FLIGHT_SECS * 3) * 1000;
-  settling = true; flying = true; const t0 = performance.now();
+  settling = true; flying = true; const t0 = performance.now() + delay;
   const stepFn = (now) => {
     const k = clamp((now - t0) / dur), e = 0.5 - 0.5 * Math.cos(Math.PI * k);   // gentle ease in/out
     scrollTo(0, from + (to - from) * e);
     if (k < 1) flightRaf = requestAnimationFrame(stepFn);
-    else { flying = false; settleTimer = setTimeout(() => { settling = false; }, 60); }
+    else { flying = false; settleTimer = setTimeout(() => { settling = false; }, 60); }   // landing: the render loop turns the owl to face the camera
   };
   flightRaf = requestAnimationFrame(stepFn);
 }
-function command(dir) {                  // dir: +1 = scrolled forward, -1 = scrolled backward
-  if (flying || rollP < 1) return;       // busy flying or turning: this gesture is ignored
+function launch(dir, target, snap) {     // dir: +1 = forward along the journey, -1 = backward
+  if (dir === camHeading) { heading = dir; flyTo(target, snap, TURN_DELAY); }   // turn away from the camera, then fly on
+  else { camHeading = dir; heading = dir; flyTo(target, snap, 0); }             // already facing that way: dive, camera swings to chase
+}
+function command(dir) {
+  if (flying) return;                    // busy flying: this gesture is ignored
   const cur = Math.round(stepFromScroll());
-  if (heading !== dir) { heading = dir; return; }   // first gesture the other way: just turn around
   if (cur + dir < 0 || cur + dir > N - 1) return;
-  flyTo(cur + dir);
+  launch(dir, cur + dir);
 }
 function goToStep(i, snap) {
-  if (!isMap()) {                        // dots / labels / Home / End: face the way we're going and fly there
-    const cur = Math.round(stepFromScroll()); if (i !== cur) heading = i > cur ? 1 : -1;
-    flyTo(i, snap); return;
+  if (!isMap()) {                        // dots / labels / Home / End
+    const cur = Math.round(stepFromScroll()); if (i === cur) return;
+    launch(i > cur ? 1 : -1, i, snap); return;
   }
   i = clamp(i, 0, N - 1);
   const top = (i / (N - 1)) * maxScroll;
@@ -5286,7 +5291,8 @@ function setPanel(i) {
 
 /* ---------- main loop ---------- */
 let sSmooth = 0, sEff = 0, sPrev = 0, firstFrame = true, mx = 0, my = 0, smx = 0, smy = 0;
-let facing = 1, yaw = 0, pitch = 0, roll = 0, speed = 0, prevX = 0, camReady = false, prevYaw = 0, prevSpeed = 0, accelS = 0, wingPhase = 0, hovS = 0, rollP = 1, rollDir = 1, rollCD = 0;
+let camYaw = 0, camPitch = 0; const hvC = V3();   // chase-camera heading (follows camHeading, not the owl's own facing)
+let facing = -1, yaw = 0, pitch = 0, roll = 0, speed = 0, prevX = 0, camReady = false, prevYaw = 0, prevSpeed = 0, accelS = 0, wingPhase = 0, hovS = 0, rollP = 1, rollDir = 1, rollCD = 0;
 const ROLL_SECS = 0.9; // barrel-roll duration when the flight direction reverses
 addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
 const clock = new THREE.Clock(); let time = 0;
@@ -5440,9 +5446,10 @@ function frame() {
   const dsdt = dt > 0 ? (sEff - sPrev) / dt : 0; sPrev = sEff;
   speed += (Math.abs(dsdt) * avgSeg - speed) * (1 - Math.exp(-dt * 8));
   rollCD = Math.max(0, rollCD - dt);
-  if (!flying && Math.abs(dsdt) > 0.12) heading = dsdt > 0 ? 1 : -1;   // map view / scrollbar: heading follows motion
+  if (isMap()) { if (Math.abs(dsdt) > 0.12) { heading = dsdt > 0 ? 1 : -1; camHeading = heading; } }   // 2D view: owl simply points the way it moves
+  else if (!flying) heading = -camHeading;                                                          // at rest the owl faces the camera
   if (heading !== facing) {              // turned around → barrel roll (skipped for reduced motion; cooldown stops re-firing)
-    if (!reduceMotion && !firstFrame && rollCD <= 0) { rollP = 0; rollDir = heading; rollCD = ROLL_SECS + 0.25; }
+    if (!reduceMotion && !firstFrame && rollCD <= 0 && rollP >= 1) { rollP = 0; rollDir = heading; rollCD = ROLL_SECS * 0.6; }
     facing = heading;
   }
   updateWaitCD();
@@ -5484,7 +5491,7 @@ function frame() {
   OWL.tail.scale.x = 1 + 0.4 * hovS * (1 - hard);
   OWL.feet.forEach((ft, i) => { ft.rotation.x = -2.1 * (1 - hovS) + 0.45 * hovS + 0.05 * hovS * Math.sin(wingPhase + i); ft.rotation.z = (i ? -1 : 1) * 0.12 * hovS; }); // hover: claws hanging down; moving: legs swept back, claws up
   OWL.head.rotation.x = -0.26 - 0.4 * hovS;                      // head tilted down (stays level-ish when the body flares back)
-  OWL.head.rotation.y = reduceMotion ? 0 : Math.sin(time * 0.9) * 0.2; // eyes face forward
+  OWL.head.rotation.y = reduceMotion ? 0 : Math.sin(time * 0.9) * 0.18;
   OWL.head.rotation.z = reduceMotion ? 0 : Math.sin(time * 0.7) * 0.07;
   shipBank.position.y = reduceMotion ? 0 : Math.sin(wingPhase) * 0.05 * (0.4 + amp);
   if (waitCD.phase === 'run' && waitCD.id) shipBank.position.y -= 0.42 * (1 - modeT);
@@ -5492,7 +5499,15 @@ function frame() {
   OWL.owl.scale.setScalar(1.1 * (1 + 0.2 * modeT) * kEff);
 
   // first-person chase pose
-  fwd.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  // camera chases along camHeading (behind the owl when it flies away); when camHeading flips it swings smoothly round
+  hvC.copy(tan).addScaledVector(zDir, seg.hop ? 2.2 : 0.35).multiplyScalar(camHeading).normalize();
+  const wantCamYaw = Math.atan2(-hvC.x, -hvC.z), wantCamPitch = Math.asin(clamp(hvC.y, -1, 1)) * 0.8;
+  if (firstFrame || reduceMotion) { camYaw = wantCamYaw; camPitch = wantCamPitch; }
+  else {
+    const dy = angDiff(camYaw, wantCamYaw), kc = 1 - Math.exp(-dt * (5 - 2.6 * ss(0.6, 1.6, Math.abs(dy))));
+    camYaw += dy * kc; camPitch += (wantCamPitch - camPitch) * kc;
+  }
+  fwd.set(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch));
   const dist = TUNE.chaseDist * fitScale / fpZoom, hgt = TUNE.chaseHeight * (0.85 + 0.15 * fitScale) / Math.sqrt(fpZoom);
   if (!reduceMotion && modeT < 0.8) { smx += (mx - smx) * 0.04; smy += (my - smy) * 0.04; }
   camWant.copy(shipPos).addScaledVector(fwd, -dist); camWant.y += hgt - smy * 0.8 * (1 - modeT); camWant.x += smx * 1.0 * (1 - modeT);
