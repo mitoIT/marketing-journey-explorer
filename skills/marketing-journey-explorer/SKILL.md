@@ -5,14 +5,14 @@ description: Turn a marketing automation, customer journey, lead-nurture flow or
 
 # Marketing Journey Explorer
 
-Produces one self-contained HTML file (three.js is inlined, works offline). Each workflow step is a hoop on a rail across an alpine sky; decisions split the rail into left/right lanes. The owl hovers facing the camera. Each scroll gesture flies it to the neighbouring step: forward = it turns away and flies on (camera stays); backward = it dives toward the screen and the camera swings round to chase it. When the owl is still it hovers and flaps. A "2D side view" shows the same journey as a flowchart.
+Produces one self-contained HTML file (three.js is inlined, works offline). Each workflow step is a hoop on a rail across an alpine sky; decisions split the rail into left/right lanes. The owl hovers facing the camera. Each scroll gesture flies it to the neighbouring step: forward = it turns away and flies on (camera stays); backward = it dives toward the screen and the camera swings round to chase it. When the owl is still it hovers and flaps. Optional billboard ads float beside the route (random sample ads by default, or mapped to steps from customer data). A "2D side view" shows the same journey as a flowchart.
 
 ## Approach: template + data
 `assets/journey-template.html` is a finished app. **Never regenerate or hand-edit the engine** (the inlined three.js bundle and the code below the `2) ENGINE` marker). Only replace the `WORKFLOW` object (and optionally `TYPES` / `TUNE`) in the section marked `1) WORKFLOW CONFIG`.
 
 ## Steps
 1. **Gather the journey** from the user (or their pasted export/description): the ordered steps, which are decisions and what each branch does, where branches merge, and the outcomes. Ask only about what is genuinely ambiguous.
-2. **Map it to the schema** in `references/data-schema.md`: nodes (`id`, `type`, `label`, `description`), edges (with Yes/No labels on decisions) and an optional `tour` flight order. Keep labels short (they sit above the hoop); put detail in `description`.
+2. **Map it to the schema** in `references/data-schema.md`: nodes (`id`, `type`, `label`, `description`), edges (with Yes/No labels on decisions), an optional `tour` flight order, and optional `billboards`. Keep labels short (they sit above the hoop); put detail in `description`. If the user supplies customer/ad data, map each offer to a node `id` in `billboards.ads[]` (`step`, `headline`, `body`, `cta`, `audience`, `theme`) and set `mode: "data"`; otherwise leave the default random sample ads or set `billboards.enabled: false`.
 3. **Copy the template** from this skill's `assets/journey-template.html` to the user's working directory (name it after the journey, e.g. `onboarding-journey.html`).
 4. **Replace the data** with a script rather than retyping the file. Locate `const WORKFLOW = {` and replace through its closing `};` (the line before the `/* Hoop-emblem types` comment) with the new object. Update `title` and `kicker`.
 5. **Verify** in headless Chromium (Playwright): page loads with no console errors, the first and last steps are reachable by scrolling, branch lanes look right, and scrolling back up triggers the barrel roll. Screenshot the first-person view and the 2D view.

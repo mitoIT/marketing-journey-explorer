@@ -4062,6 +4062,12 @@ try {
             same depth. Omit it and the order is auto-built (shorter branches first,
             merge gates only after all their inputs have been shown).
 
+   billboards  OPTIONAL floating ad signs beside the rail (hidden in 2D view).
+     mode      "random" scatters `count` ads along the hops (seeded, stable); "data" shows only ads that name a `step`.
+     ads[]     { step?, side?, brand, headline, body, cta, audience, theme, image? }. `step` = node id: the sign is pinned beside
+               that gate (side "left"|"right", auto if omitted). Ads without a step fill the random slots. Leave ads empty for
+               built-in samples; set `enabled: false` to turn billboards off. Map your customer data to this array.
+
    Views     First-person is a chase-cam rail flight (scroll to fly). "2D side view"
             (button or V) is a top-down orthographic flowchart on a pale sky: the journey runs
             left → right, Yes/No lanes stack vertically, scroll still moves the
@@ -4116,7 +4122,15 @@ const WORKFLOW = {
 
   // Optional explicit flight order (remove to auto-generate). Here the short "No → nurture"
   // lane is flown first, then the ship hops to the "Yes" lane and continues to the final gate.
-  tour: ["form","program","welcome","wait","opened","email2","resend","score","nurture","mql","sync","alert"]
+  tour: ["form","program","welcome","wait","opened","email2","resend","score","nurture","mql","sync","alert"],
+
+  // Billboard ads floating beside the rail (first-person view only). See the BILLBOARDS note in the header comment.
+  billboards: {
+    mode: "random",      // "random" = scatter ads along the journey (plus any ads pinned to a step) | "data" = only ads that have a step
+    count: 4,            // random mode: how many billboards to scatter
+    seed: 11,            // random mode: change for a different (but stable) layout
+    ads: []              // empty = built-in sample ads. Example: { step: "welcome", brand: "Acme", headline: "...", body: "...", cta: "Buy now", theme: "#4f46e5", audience: "New leads", side: "left", image: "https://..." }
+  }
 };
 
 /* Hoop-emblem types: color + shape. Shapes: hexagon | box | envelope | clock | diamond | gem */
@@ -4602,6 +4616,97 @@ for (let i = 0; i < N - 1; i++) {
   segs.push(eo ? { curve: eo.curve, hop: false } : { curve: railCurve(a.pos, b.pos), hop: Math.abs(a.pos.z - b.pos.z) < 4 });
 }
 const avgSeg = segs.reduce((s, x) => s + x.curve.getLength(), 0) / segs.length;
+
+/* ---------- billboard ads: floating signs beside the rail ----------
+   Config lives in WORKFLOW.billboards. Ads with a `step` are pinned next to that step's gate; the rest are scattered at
+   random (seeded, so the layout is stable) along the hops between steps. Hidden in the 2D map view. */
+const SAMPLE_ADS = [
+  { brand: "Northwind", headline: "Start your free trial", body: "Automate your first campaign in minutes.", cta: "Try it free", theme: "#4f46e5", audience: "New leads" },
+  { brand: "Summit Live", headline: "Join the growth webinar", body: "Playbooks from teams who 3x'd pipeline.", cta: "Save my seat", theme: "#0891b2", audience: "Engaged readers" },
+  { brand: "Alpine CRM", headline: "Sales-ready, faster", body: "Route every hot lead to the right rep.", cta: "See how", theme: "#be185d", audience: "MQL candidates" },
+  { brand: "Cloudbase", headline: "20% off annual plans", body: "Lock in this quarter's best price.", cta: "Claim offer", theme: "#d97706", audience: "Trial users" },
+  { brand: "Ridge Analytics", headline: "Know what's working", body: "Attribution that ties every touch to revenue.", cta: "Get the demo", theme: "#059669", audience: "Marketers" },
+  { brand: "Glacier Mail", headline: "Emails people open", body: "Subject-line testing built in.", cta: "Learn more", theme: "#7c3aed", audience: "Newsletter fans" },
+];
+const billboards = [];
+const GLOW_TEX = (() => {   // soft radial falloff (fades to nothing at the edge, so no visible rectangle)
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+function drawAdPoster(ad, tex) {
+  const W = 1024, H = 576, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const th = new THREE.Color(ad.theme || '#4f46e5'), dark = th.clone().multiplyScalar(0.32).getStyle(), mid = th.getStyle();
+  const FONT = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif';
+  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, dark); gr.addColorStop(1, mid); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.arc(W * 0.86, H * 0.9, 300, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 3; [150, 220].forEach((r) => { g.beginPath(); g.arc(W * 0.86, H * 0.9, r, 0, 7); g.stroke(); });
+  g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 6; g.strokeRect(10, 10, W - 20, H - 20);
+  g.fillStyle = 'rgba(255,255,255,0.72)'; g.font = '600 22px ' + FONT; g.textBaseline = 'alphabetic'; g.fillText('SPONSORED', 60, 70);
+  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 34px ' + FONT; g.fillText(ad.brand || '', W - 60, 72); g.textAlign = 'left';
+  const wrap = (txt, maxW, lines) => { const w = String(txt || '').split(/\s+/), out = []; let cur = ''; w.forEach((x) => { const t = cur ? cur + ' ' + x : x; if (g.measureText(t).width > maxW && cur) { out.push(cur); cur = x; } else cur = t; }); if (cur) out.push(cur); return out.slice(0, lines); };
+  const textW = ad.image ? 560 : 800;
+  g.fillStyle = '#fff'; g.font = '800 78px ' + FONT; const hl = wrap(ad.headline, textW, 3); hl.forEach((l, i) => g.fillText(l, 60, 175 + i * 88));
+  g.fillStyle = 'rgba(255,255,255,0.9)'; g.font = '500 34px ' + FONT; wrap(ad.body, textW, 2).forEach((l, i) => g.fillText(l, 60, 175 + hl.length * 88 + 20 + i * 44));
+  if (ad.cta) { g.font = '800 32px ' + FONT; const pw = g.measureText(ad.cta).width + 72; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(60, H - 142, pw, 76, 38); g.fill(); g.fillStyle = dark; g.fillText(ad.cta, 96, H - 92); }
+  if (ad.audience) { g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = '600 24px ' + FONT; g.fillText('For: ' + ad.audience, W - 60, H - 48); g.textAlign = 'left'; }
+  if (ad.image) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { g.save(); g.beginPath(); g.roundRect(W - 400, 110, 340, 340, 28); g.clip(); const s = Math.max(340 / im.width, 340 / im.height); g.drawImage(im, W - 400 + (340 - im.width * s) / 2, 110 + (340 - im.height * s) / 2, im.width * s, im.height * s); g.restore(); if (tex) tex.needsUpdate = true; }; im.src = ad.image; }
+  return c;
+}
+function makeBillboard(ad) {
+  const g = new THREE.Group(), th = new THREE.Color(ad.theme || '#4f46e5');
+  const tex = new THREE.CanvasTexture(drawAdPoster(ad, null)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  if (ad.image) tex.image = drawAdPoster(ad, tex);                              // re-draw so the image can update this texture once loaded
+  const pw = 9, ph = pw * 576 / 1024, face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); front.position.z = 0.1;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); back.rotation.y = Math.PI; back.position.z = -0.1;   // readable from either side
+  const frameGeo = new THREE.BoxGeometry(pw + 0.45, ph + 0.45, 0.16);
+  const frame = new THREE.Mesh(frameGeo, new THREE.MeshStandardMaterial({ color: '#1b2236', roughness: 0.5, metalness: 0.3, emissive: th, emissiveIntensity: 0.25 }));
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(frameGeo), new THREE.LineBasicMaterial({ color: th.clone().lerp(new THREE.Color('#fff'), 0.5) }));
+  g.add(frame, edge, front, back);
+  [-1, 1].forEach((sx) => {                                                       // little hover thrusters under the sign
+    const th2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.5, 10), new THREE.MeshStandardMaterial({ color: '#2a3350', roughness: 0.5, metalness: 0.4 }));
+    th2.position.set(sx * pw * 0.32, -ph / 2 - 0.45, 0); g.add(th2);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), new THREE.MeshBasicMaterial({ color: th.clone().lerp(new THREE.Color('#fff'), 0.4), transparent: true, opacity: 0.8 }));
+    flame.rotation.x = Math.PI; flame.position.set(sx * pw * 0.32, -ph / 2 - 1.05, 0); g.add(flame);
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(pw * 1.7, ph * 1.9), new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: th, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.position.z = -0.3; g.add(glow);
+  return g;
+}
+(function placeBillboards() {
+  const BB = WORKFLOW.billboards || {};
+  if (BB.enabled === false) return;
+  const rr = rng(BB.seed || 11), pool = (BB.ads && BB.ads.length) ? BB.ads : SAMPLE_ADS;
+  const railPts = segs.flatMap((s) => s.curve.getPoints(24));
+  const free = (x, z, d) => railPts.every((q) => Math.hypot(q.x - x, q.z - z) >= d) && G.nodes.every((n) => Math.hypot(n.pos.x - x, n.pos.z - z) >= d + 1)
+    && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= 15);
+  const spot = (P, side0, dz) => { for (const off of [14, 17, 21, 26]) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, 8)) return { x, z, sd }; } return null; };
+  const add = (ad, P, side0, dz) => {
+    const s = spot(P, side0, dz); if (!s) return;
+    const g = makeBillboard(ad); g.position.set(s.x, P.y + 2.4, s.z); g.rotation.y = -s.sd * 0.4; scene.add(g);
+    billboards.push({ g, y: g.position.y, ph: rr() * 6.28, ad });
+  };
+  const rest = [];
+  pool.forEach((ad) => {                                                           // ads mapped to a step: pinned beside that gate
+    const n = ad.step ? G.byId.get(ad.step) : null;
+    if (n) add(ad, n.pos, ad.side === 'left' ? -1 : ad.side === 'right' ? 1 : (rr() < 0.5 ? 1 : -1), -7); else if (!ad.step) rest.push(ad);
+  });
+  if (BB.mode === 'data') return;                                                   // data mode: only mapped ads
+  const hops = Array.from({ length: N - 1 }, (_, i) => i).sort(() => rr() - 0.5);
+  const want = Math.min(BB.count != null ? BB.count : 4, hops.length);
+  for (let k = 0; k < want; k++) {                                                  // random mode: scatter along the hops
+    const ad = rest.length ? rest[Math.floor(rr() * rest.length)] : pool[Math.floor(rr() * pool.length)];
+    const P = segs[hops[k]].curve.getPoint(0.35 + rr() * 0.3);
+    add(ad, P, rr() < 0.5 ? 1 : -1, 0);
+  }
+})();
+function tickBillboards(time, blend) {
+  billboards.forEach((b) => {
+    b.g.visible = blend < 0.4;
+    b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.22; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.012;
+  });
+}
 
 /* ---------- snowy owl (procedural, semi-realistic) ----------
    Faces -z (the flight direction). The chase camera is behind it, so back, wings and tail read first.
@@ -5551,6 +5656,7 @@ function frame() {
 
   // environment: sky follows the camera and cross-fades to a pale flat sky in 2D; peaks flatten away
   sky.position.copy(camera.position); skyMat.uniforms.uMap.value = blend;
+  tickBillboards(time, blend);
   mountains.scale.y = Math.max(0.001, 1 - blend * 1.05); mountains.visible = blend < 0.97;
   const envA = 1 - clamp(blend * 1.15);
   // clouds drift continuously (even when idle) and recycle around the owl along the rail
