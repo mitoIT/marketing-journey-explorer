@@ -1,0 +1,13 @@
+{
+  "name": "marketing-journey-explorer",
+  "owner": { "name": "mitoIT" },
+  "metadata": { "description": "Skills for turning marketing journeys into interactive visualizations." },
+  "plugins": [
+    {
+      "name": "marketing-journey-explorer",
+      "source": "./",
+      "description": "Turn a marketing automation / customer journey into an interactive 3D owl-flight page.",
+      "version": "0.1.0"
+    }
+  ]
+}

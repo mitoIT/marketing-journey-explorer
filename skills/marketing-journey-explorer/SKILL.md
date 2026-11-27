@@ -1,0 +1,28 @@
+---
+name: marketing-journey-explorer
+description: Turn a marketing automation, customer journey, lead-nurture flow or any step-by-step workflow into a single interactive HTML page where a snowy owl flies through each step as a glowing wind hoop (scroll to fly forward, scroll back and the owl barrel-rolls and flies back). Use when the user wants to visualize, present or explore a journey, campaign flow, funnel or automation as an interactive 3D page.
+---
+
+# Marketing Journey Explorer
+
+Produces one self-contained HTML file (three.js is inlined, works offline). Each workflow step is a hoop on a rail across an alpine sky; decisions split the rail into left/right lanes. Scrolling flies the owl forward, scrolling back makes it barrel-roll and fly backward. When the owl is still it hovers and flaps. A "2D side view" shows the same journey as a flowchart.
+
+## Approach: template + data
+`assets/journey-template.html` is a finished app. **Never regenerate or hand-edit the engine** (the inlined three.js bundle and the code below the `2) ENGINE` marker). Only replace the `WORKFLOW` object (and optionally `TYPES` / `TUNE`) in the section marked `1) WORKFLOW CONFIG`.
+
+## Steps
+1. **Gather the journey** from the user (or their pasted export/description): the ordered steps, which are decisions and what each branch does, where branches merge, and the outcomes. Ask only about what is genuinely ambiguous.
+2. **Map it to the schema** in `references/data-schema.md`: nodes (`id`, `type`, `label`, `description`), edges (with Yes/No labels on decisions) and an optional `tour` flight order. Keep labels short (they sit above the hoop); put detail in `description`.
+3. **Copy the template** from this skill's `assets/journey-template.html` to the user's working directory (name it after the journey, e.g. `onboarding-journey.html`).
+4. **Replace the data** with a script rather than retyping the file. Locate `const WORKFLOW = {` and replace through its closing `};` (the line before the `/* Hoop-emblem types` comment) with the new object. Update `title` and `kicker`.
+5. **Verify** in headless Chromium (Playwright): page loads with no console errors, the first and last steps are reachable by scrolling, branch lanes look right, and scrolling back up triggers the barrel roll. Screenshot the first-person view and the 2D view.
+6. **Hand back** the file path and a one-paragraph summary of how the steps were mapped. Mention keyboard controls: arrows / Page keys step, `V` switches 2D view.
+
+## Notes
+- Aim for 6–20 nodes. Beyond that the rail gets long; consider splitting into several pages.
+- Node types: `trigger`, `action`, `email`, `wait`, `decision`, `outcome`. Add new types in `TYPES` (colour + shape: hexagon, box, envelope, clock, diamond, gem).
+- Decisions need exactly two outgoing edges (first listed = left lane). Merge gates should only appear after all their inputs in `tour`.
+- Owl appearance and animation details live in `references/owl-spec.md`. Change the owl only when the user asks.
+
+## Improving this skill
+Make visual or engine changes to `assets/journey-template.html` first. It is also the reference example and is replaced in place on every improvement (git keeps history). In the same commit update `references/owl-spec.md` (and `data-schema.md` if the schema changed) and bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.

@@ -1,0 +1,24 @@
+# Marketing Journey Explorer
+
+A Claude Code plugin with one skill that turns a marketing automation, customer journey or any step-by-step workflow into a single, self-contained interactive HTML page. A snowy owl flies through each step as a glowing hoop across an alpine sky: scroll to fly forward, scroll back and the owl barrel-rolls and flies the other way, and when it stands still it hovers and flaps its wings. A 2D side view shows the same journey as a flowchart.
+
+## Install
+```bash
+/plugin marketplace add mitoIT/marketing-journey-explorer
+/plugin install marketing-journey-explorer@marketing-journey-explorer
+```
+
+## Use
+Ask Claude something like: "Turn this onboarding email sequence into an interactive journey page" and paste or describe the steps, decisions and outcomes. Claude copies the bundled template, swaps in your journey data, checks it in a headless browser and returns the HTML file.
+
+## Layout
+- `.claude-plugin/` plugin and marketplace manifests
+- `skills/marketing-journey-explorer/SKILL.md` the skill
+- `skills/marketing-journey-explorer/assets/journey-template.html` the app, and also the reference example. It is replaced in place on every improvement.
+- `skills/marketing-journey-explorer/references/` data schema and owl spec
+
+## Improving this skill
+Change `assets/journey-template.html` first, update `references/owl-spec.md` (and `data-schema.md` if needed) in the same commit, and bump the version in both manifests.
+
+## License
+MIT
