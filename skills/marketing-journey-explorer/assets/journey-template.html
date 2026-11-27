@@ -5309,7 +5309,7 @@ function frame() {
   roll += (bankWant - roll) * (1 - Math.exp(-dt * 5));
   const rollE = rollP * rollP * (3 - 2 * rollP);
   shipBank.rotation.z = roll * (reduceMotion ? 0.4 : 1) + rollDir * Math.PI * 2 * rollE * (rollP < 1 ? 1 : 0); // barrel roll on reversal
-  shipBank.rotation.x = 0.3 * hovS - 0.26 * (1 - hovS);          // hover: upright flare; moving: leaning forward
+  shipBank.rotation.x = 0.85 * hovS - 0.26 * (1 - hovS);         // hover: tilted well back, flaring to land; moving: leaning forward
   // wing cycle: gentle idle flap → glide when cruising → strong flaps when scrolling fast / accelerating
   const accel = (speed - prevSpeed) / Math.max(dt, 1e-3); prevSpeed = speed; accelS += (accel - accelS) * (1 - Math.exp(-dt * 6));
   const idle = 1 - ss(2, 10, speed);
@@ -5329,7 +5329,7 @@ function frame() {
   });
   OWL.tail.rotation.x = 0.08 * Math.sin(wingPhase - 0.4) - 0.06 * hard + 0.42 * hovS * (1 - hard); // hover: tail fanned and dropped
   OWL.tail.scale.x = 1 + 0.4 * hovS * (1 - hard);
-  OWL.feet.forEach((ft, i) => { ft.rotation.x = -2.1 * (1 - hovS) + 0.12 * hovS + 0.05 * hovS * Math.sin(wingPhase + i); ft.rotation.z = (i ? -1 : 1) * 0.12 * hovS; }); // hover: claws hanging down; moving: legs swept back, claws up
+  OWL.feet.forEach((ft, i) => { ft.rotation.x = -2.1 * (1 - hovS) + 0.45 * hovS + 0.05 * hovS * Math.sin(wingPhase + i); ft.rotation.z = (i ? -1 : 1) * 0.12 * hovS; }); // hover: claws hanging down; moving: legs swept back, claws up
   OWL.head.rotation.y = reduceMotion ? 0 : Math.sin(time * 0.9) * 0.2; // eyes face forward
   OWL.head.rotation.z = reduceMotion ? 0 : Math.sin(time * 0.7) * 0.07;
   shipBank.position.y = reduceMotion ? 0 : Math.sin(wingPhase) * 0.05 * (0.4 + amp);
