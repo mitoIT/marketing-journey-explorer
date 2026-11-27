@@ -272,7 +272,7 @@
   <p id="next"></p>
   <div id="bar"><div></div></div>
 </section>
-<div class="ui" id="hint">Scroll to fly the journey<span class="arrow">↓</span></div>
+<div class="ui" id="hint">Scroll to fly to the next step<span class="arrow">↓</span></div>
 
 <script>
 (function () {
@@ -4727,6 +4727,15 @@ function makeOwl() {
   });
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 10), mats.black); beak.rotation.x = -Math.PI / 2 + 0.25; beak.position.set(0, -0.1, -0.47); head.add(beak);
 
+  // pointy ear tufts: a small fan of narrow dark-tipped feathers on each side, leaning out and back
+  [-1, 1].forEach((sx) => {
+    const ear = new THREE.Group(); ear.position.set(sx * 0.25, 0.36, 0.02); head.add(ear);
+    [[0.62, 0.2, 0.0], [0.5, 0.17, -0.14], [0.42, 0.15, 0.15]].forEach(([len, w, fan]) => {
+      const f = new THREE.Mesh(featherGeo(len, w, 0.0, 6, 3), FM.chev);
+      f.rotation.set(0.1, 0, Math.PI / 2 - sx * (0.28 + fan)); ear.add(f);
+    });
+  });
+
   /* ---- wings: 3 hinged segments (root → mid → tip) so the flap ripples outward ---- */
   const hull = (pts, mat) => new THREE.Mesh(new ConvexGeometry(pts.map((q) => new THREE.Vector3(...q))), mat);
   const lerp = (a0, a1, t) => a0 + (a1 - a0) * t;
@@ -4869,7 +4878,44 @@ function layoutTrack() {
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
 }
 let settling = false, settleTimer = 0;
+/* One scroll gesture = one decision (first-person view):
+   - facing the way you scrolled → the owl flies, unhurried, to the neighbouring step and stops there
+   - facing the other way        → the owl first just turns around (barrel roll); scroll again to fly
+   The scroll position is tweened by us (not by the wheel) so the flight is always smooth and slow. */
+const FLIGHT_SECS = 3.2;                 // seconds to fly between neighbouring steps (bigger = slower owl)
+let heading = 1, flying = false, flightRaf = 0;
+function flyTo(i, snap) {
+  i = clamp(i, 0, N - 1);
+  const from = scrollY, to = (i / (N - 1)) * maxScroll;
+  cancelAnimationFrame(flightRaf);
+  clearTimeout(settleTimer);
+  if (snap || reduceMotion || Math.abs(to - from) < 1) {
+    settling = true; flying = false; scrollTo({ top: to, behavior: 'auto' });
+    settleTimer = setTimeout(() => { settling = false; }, 60); return;
+  }
+  const hops = Math.abs(to - from) / (maxScroll / Math.max(N - 1, 1));
+  const dur = clamp(FLIGHT_SECS * (1 + 0.3 * (hops - 1)), FLIGHT_SECS * 0.6, FLIGHT_SECS * 3) * 1000;
+  settling = true; flying = true; const t0 = performance.now();
+  const stepFn = (now) => {
+    const k = clamp((now - t0) / dur), e = 0.5 - 0.5 * Math.cos(Math.PI * k);   // gentle ease in/out
+    scrollTo(0, from + (to - from) * e);
+    if (k < 1) flightRaf = requestAnimationFrame(stepFn);
+    else { flying = false; settleTimer = setTimeout(() => { settling = false; }, 60); }
+  };
+  flightRaf = requestAnimationFrame(stepFn);
+}
+function command(dir) {                  // dir: +1 = scrolled forward, -1 = scrolled backward
+  if (flying || rollP < 1) return;       // busy flying or turning: this gesture is ignored
+  const cur = Math.round(stepFromScroll());
+  if (heading !== dir) { heading = dir; return; }   // first gesture the other way: just turn around
+  if (cur + dir < 0 || cur + dir > N - 1) return;
+  flyTo(cur + dir);
+}
 function goToStep(i, snap) {
+  if (!isMap()) {                        // dots / labels / Home / End: face the way we're going and fly there
+    const cur = Math.round(stepFromScroll()); if (i !== cur) heading = i > cur ? 1 : -1;
+    flyTo(i, snap); return;
+  }
   i = clamp(i, 0, N - 1);
   const top = (i / (N - 1)) * maxScroll;
   settling = true;
@@ -4985,7 +5031,7 @@ function updateViewButtons() {
   document.body.classList.toggle('mode-map', map);
   const hint = $('#hint');
   if (map) hint.innerHTML = 'Scroll to inspect · Drag to pan<span class="arrow">↓</span>';
-  else hint.innerHTML = 'Scroll to fly the journey<span class="arrow">↓</span>';
+  else hint.innerHTML = 'Scroll to fly to the next step<span class="arrow">↓</span>';
 }
 function setMode(next) {
   const t = next === 'map' || next === '2d' || next === 1 ? 1 : 0;
@@ -5070,18 +5116,36 @@ addEventListener('keydown', (ev) => {
   if (k === '0') { ev.preventDefault(); resetZoom(); return; }
   if (ev.target.closest && ev.target.closest('button') && (k === ' ' || k === 'Enter')) return;
   const cur = Math.round(stepFromScroll());
-  if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(k) || (k === ' ' && !ev.shiftKey)) { ev.preventDefault(); goToStep(cur + 1); }
-  else if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(k) || (k === ' ' && ev.shiftKey)) { ev.preventDefault(); goToStep(cur - 1); }
+  if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(k) || (k === ' ' && !ev.shiftKey)) { ev.preventDefault(); if (isMap()) goToStep(cur + 1); else command(1); }
+  else if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(k) || (k === ' ' && ev.shiftKey)) { ev.preventDefault(); if (isMap()) goToStep(cur - 1); else command(-1); }
   else if (k === 'Home') { ev.preventDefault(); goToStep(0); }
   else if (k === 'End') { ev.preventDefault(); goToStep(N - 1); }
 });
 
+let lastWheel = 0, wheelUsed = false;
 addEventListener('wheel', (ev) => {
   if (ev.ctrlKey || ev.metaKey) {
     ev.preventDefault();
     const f = Math.exp(-ev.deltaY * 0.01);
     nudgeZoom(clamp(f, 0.7, 1.4), ev.clientX, ev.clientY);
+    return;
   }
+  if (isMap()) return;                   // 2D view keeps normal scrolling
+  ev.preventDefault();                   // first-person: a swipe/notch is one command, never raw scrolling
+  const now = performance.now(), gap = now - lastWheel; lastWheel = now;
+  if (gap > 140) wheelUsed = false;      // a pause means a new gesture; trackpad inertia stays one gesture
+  if (wheelUsed || Math.abs(ev.deltaY) < 3) return;
+  wheelUsed = true;
+  command(ev.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+let touchY0 = null, touchUsed = false;
+addEventListener('touchstart', (e) => { touchY0 = e.touches.length === 1 ? e.touches[0].clientY : null; touchUsed = false; }, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (isMap() || touchY0 === null || e.touches.length !== 1 || (e.target.closest && e.target.closest('#panel'))) return;
+  e.preventDefault();
+  if (touchUsed) return;
+  const dy = touchY0 - e.touches[0].clientY;
+  if (Math.abs(dy) > 36) { touchUsed = true; command(dy > 0 ? 1 : -1); }   // swipe up = forward
 }, { passive: false });
 
 /* pinch-to-zoom */
@@ -5223,7 +5287,7 @@ function setPanel(i) {
 /* ---------- main loop ---------- */
 let sSmooth = 0, sEff = 0, sPrev = 0, firstFrame = true, mx = 0, my = 0, smx = 0, smy = 0;
 let facing = 1, yaw = 0, pitch = 0, roll = 0, speed = 0, prevX = 0, camReady = false, prevYaw = 0, prevSpeed = 0, accelS = 0, wingPhase = 0, hovS = 0, rollP = 1, rollDir = 1, rollCD = 0;
-const ROLL_SECS = 0.65; // barrel-roll duration when the flight direction reverses
+const ROLL_SECS = 0.9; // barrel-roll duration when the flight direction reverses
 addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
 const clock = new THREE.Clock(); let time = 0;
 const shipPos = V3(0, 0, 0), tan = V3(), hv = V3(), fwd = V3(), camWant = V3(), lookWant = V3(), tmp = V3();
@@ -5376,12 +5440,10 @@ function frame() {
   const dsdt = dt > 0 ? (sEff - sPrev) / dt : 0; sPrev = sEff;
   speed += (Math.abs(dsdt) * avgSeg - speed) * (1 - Math.exp(-dt * 8));
   rollCD = Math.max(0, rollCD - dt);
-  if (Math.abs(dsdt) > 0.12) {
-    const nf = dsdt > 0 ? 1 : -1;
-    if (nf !== facing) { // direction reversed → barrel roll (skipped for reduced motion; short cooldown stops jitter re-firing)
-      if (!reduceMotion && !firstFrame && rollCD <= 0) { rollP = 0; rollDir = nf; rollCD = ROLL_SECS + 0.25; }
-      facing = nf;
-    }
+  if (!flying && Math.abs(dsdt) > 0.12) heading = dsdt > 0 ? 1 : -1;   // map view / scrollbar: heading follows motion
+  if (heading !== facing) {              // turned around → barrel roll (skipped for reduced motion; cooldown stops re-firing)
+    if (!reduceMotion && !firstFrame && rollCD <= 0) { rollP = 0; rollDir = heading; rollCD = ROLL_SECS + 0.25; }
+    facing = heading;
   }
   updateWaitCD();
 
@@ -5390,7 +5452,7 @@ function frame() {
   seg.curve.getPoint(fe, shipPos); seg.curve.getTangent(fe, tan).normalize();
   hv.copy(tan).addScaledVector(zDir, seg.hop ? 2.2 : 0.35).multiplyScalar(facing).normalize(); // bias forward on lateral hops
   const wantYaw = Math.atan2(-hv.x, -hv.z), wantPitch = Math.asin(clamp(hv.y, -1, 1)) * 0.8;
-  const kk = reduceMotion || firstFrame ? 1 : 1 - Math.exp(-dt * 4.5);
+  const kk = reduceMotion || firstFrame ? 1 : 1 - Math.exp(-dt * 3.2);
   yaw += angDiff(yaw, wantYaw) * kk; pitch += (wantPitch - pitch) * kk;
   rig.position.copy(shipPos); rig.rotation.set(pitch, yaw, 0); rig.updateMatrixWorld(true);
   // bank into lateral motion and into the turn-around; hops swoop across lanes
@@ -5406,9 +5468,9 @@ function frame() {
   const idle = 1 - ss(2, 10, speed);
   rollP = Math.min(1, rollP + dt / ROLL_SECS);
   const rollK = Math.sin(Math.PI * rollP);                       // 0→1→0 over the roll: drives the wing-beat burst
-  const hard = clamp(ss(16, 70, speed) + clamp(Math.max(accelS, 0) / 160, 0, 0.45) + 0.7 * rollK, 0, 1);
+  const hard = clamp(ss(9, 40, speed) + clamp(Math.max(accelS, 0) / 160, 0, 0.45) + 0.7 * rollK, 0, 1);
   hovS += (idle - hovS) * (1 - Math.exp(-dt * 3.5));            // eased hover blend (1 = standing still)
-  let amp = 0.62 * hovS + 0.10 * (1 - hovS) + 0.85 * hard, freq = 1.7 * hovS + 0.75 * (1 - hovS) + 3.4 * hard;
+  let amp = 0.62 * hovS + 0.28 * (1 - hovS) + 0.6 * hard, freq = 1.7 * hovS + 1.5 * (1 - hovS) + 1.8 * hard;
   if (reduceMotion) { amp *= 0.3; freq *= 0.5; }
   amp *= 1 - 0.55 * modeT;
   wingPhase += dt * freq * Math.PI * 2;
@@ -5421,6 +5483,7 @@ function frame() {
   OWL.tail.rotation.x = 0.08 * Math.sin(wingPhase - 0.4) - 0.06 * hard + 0.42 * hovS * (1 - hard); // hover: tail fanned and dropped
   OWL.tail.scale.x = 1 + 0.4 * hovS * (1 - hard);
   OWL.feet.forEach((ft, i) => { ft.rotation.x = -2.1 * (1 - hovS) + 0.45 * hovS + 0.05 * hovS * Math.sin(wingPhase + i); ft.rotation.z = (i ? -1 : 1) * 0.12 * hovS; }); // hover: claws hanging down; moving: legs swept back, claws up
+  OWL.head.rotation.x = -0.26 - 0.4 * hovS;                      // head tilted down (stays level-ish when the body flares back)
   OWL.head.rotation.y = reduceMotion ? 0 : Math.sin(time * 0.9) * 0.2; // eyes face forward
   OWL.head.rotation.z = reduceMotion ? 0 : Math.sin(time * 0.7) * 0.07;
   shipBank.position.y = reduceMotion ? 0 : Math.sin(wingPhase) * 0.05 * (0.4 + amp);
