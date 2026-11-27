@@ -13,8 +13,8 @@ Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/
 
 ## Animation
 - `hovS` is an eased 0→1 "standing still" factor (from `idle = 1 - ss(2, 10, speed)`, rate 3.5/s).
-- **Hover** (`hovS` = 1): wing amplitude 0.62, 1.7 Hz, dihedral base 0.82 so wings beat between ~0.2 and ~1.4 rad (near vertical to flat); tail fanned wider (x scale 1.4) and dropped (+0.42 rad); feet dropped forward (+0.5 rad); body pitched nose-up 0.32 rad.
-- **Cruise** (`hovS` → 0): glide, small amplitude 0.10 at 0.75 Hz, feet tucked back (-1.15 rad).
+- **Hover** (`hovS` = 1): wing amplitude 0.62, 1.7 Hz, dihedral base 0.82 so wings beat between ~0.2 and ~1.4 rad (near vertical to flat); tail fanned wider (x scale 1.4) and dropped (+0.42 rad); claws hanging straight down (+0.12 rad hip, talons pointing down); body upright, nose up 0.3 rad.
+- **Cruise** (`hovS` → 0): glide, small amplitude 0.10 at 0.75 Hz, legs swept back with claws up (-2.1 rad hip), body leaning forward (-0.26 rad).
 - **Fast scroll**: `hard` raises amplitude to 0.85 and frequency to 3.4 Hz with wing sweep; it overrides hover tail/dihedral.
 - **Reversal barrel roll**: when `facing` flips, a 0.65 s eased 360° roll about the flight axis (`shipBank.rotation.z`), direction follows the new facing, with a wing-beat burst (`hard += 0.7·sin(π·t)`). A 0.9 s cooldown prevents jitter retriggering. Skipped under `prefers-reduced-motion` and on the first frame. The rig's yaw still turns 180° so the camera swings to follow.
 - Wings are mirrored with `shoulder.scale.x = ±1`; segments lag in phase (-0.75, -1.5 rad) so the beat ripples outward.
