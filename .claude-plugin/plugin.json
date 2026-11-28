@@ -1,0 +1,8 @@
+{
+  "name": "marketing-journey-explorer",
+  "version": "0.14.1",
+  "description": "Turn a marketing automation / customer journey into an interactive 3D page where a snowy owl flies through each step as a wind hoop.",
+  "author": { "name": "mitoIT" },
+  "license": "MIT",
+  "keywords": ["marketing", "automation", "journey", "visualization", "three.js"]
+}
