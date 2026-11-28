@@ -31,7 +31,7 @@
   #btn-legend{display:none;appearance:none;border:0;cursor:pointer;align-items:center;justify-content:center;
     width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);
     color:var(--text);font:700 10px/1 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;
-    backdrop-filter:blur(10px);z-index:7}
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:7}
   #sheet-handle{display:none;appearance:none;border:0;background:transparent;cursor:pointer;width:100%;
     height:22px;align-items:center;justify-content:center;padding:0;touch-action:none;color:var(--muted)}
   #sheet-handle .grip{display:block;width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.35)}
@@ -41,7 +41,7 @@
     transition:opacity .25s linear;white-space:nowrap;user-select:none}
   .nl .t{display:inline-block;font-weight:600;font-size:14px;letter-spacing:.01em;
     padding:4px 10px;border-radius:999px;background:rgba(10,16,34,.9);color:#f4f7ff;
-    border:1px solid var(--line);backdrop-filter:blur(4px);text-shadow:0 1px 2px #000}
+    border:1px solid var(--line);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);text-shadow:0 1px 2px #000}
   .nl .k{display:block;margin-top:3px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
   .nl.cur .t{border-color:var(--ncol);box-shadow:0 0 18px -2px var(--ncol);}
   .el{pointer-events:none;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
@@ -50,13 +50,13 @@
 
   /* HTML overlay */
   .ui{position:fixed;z-index:5}
-  #brand{position:fixed;z-index:5;top:22px;left:26px;max-width:min(420px,28vw);padding:10px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px)}
+  #brand{position:fixed;z-index:5;top:22px;left:26px;max-width:min(420px,28vw);padding:10px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   #brand h1{margin:0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:600}
   #brand p{margin:4px 0 0;font-size:20px;font-weight:700;letter-spacing:-.01em}
 
   body:not(.mode-map) #panel,body:not(.mode-map) #sheet-handle{display:none !important}   /* first-person: step info lives on the floating cards instead */
   #panel{left:26px;bottom:26px;width:min(380px,calc(100vw - 52px));padding:20px 22px 18px;border-radius:18px;
-    background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px) saturate(130%);
+    background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);
     box-shadow:0 20px 60px -20px rgba(0,0,0,.7)}
   #panel .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
   #step{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -77,13 +77,13 @@
   @keyframes swap{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
   #legend{top:22px;right:70px;padding:12px 14px;border-radius:14px;background:var(--panel);
-    border:1px solid var(--line);backdrop-filter:blur(10px);font-size:12px}
+    border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:12px}
   #legend h2{margin:0 0 8px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
   #legend div{display:flex;align-items:center;gap:9px;margin:5px 0;color:#cfd6ee}
   #legend svg{width:18px;height:18px;flex:none}
 
   #dots{right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:11px;align-items:center;
-    padding:12px 8px;border-radius:16px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px)}
+    padding:12px 8px;border-radius:16px;background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   #dots button{all:unset;cursor:pointer;width:11px;height:11px;border-radius:50%;position:relative;
     background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);transition:transform .2s,background .2s,box-shadow .2s}
   #dots button.vis{background:var(--dc);border-color:var(--dc);opacity:.75}
@@ -103,7 +103,7 @@
   /* View + zoom toolbar */
   #viewbar{position:fixed;z-index:6;top:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
     padding:5px;border-radius:16px;background:var(--panel);border:1px solid var(--line);
-    backdrop-filter:blur(14px) saturate(130%);box-shadow:0 10px 40px -16px rgba(0,0,0,.6);
+    -webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);box-shadow:0 10px 40px -16px rgba(0,0,0,.6);
     z-index:6;user-select:none;max-width:calc(100vw - 40px)}
   #viewbar .seg{display:flex;background:rgba(0,0,0,.28);border-radius:12px;padding:3px;gap:2px}
   #viewbar .seg button,#viewbar .zoom button{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;
@@ -152,11 +152,13 @@
       top:max(62px, calc(env(safe-area-inset-top) + 54px));right:max(10px, env(safe-area-inset-right))}
     body.legend-open #legend{display:block}
     #dots{left:50%;right:auto;top:auto;transform:translateX(-50%);flex-direction:row;gap:7px;
-      padding:6px 10px;border-radius:999px;bottom:calc(var(--sheet-h, 140px) + 8px)}
+      padding:6px 10px;border-radius:999px;bottom:calc(var(--sheet-h, 0px) + 10px + env(safe-area-inset-bottom))}
     #dots button{width:8px;height:8px}
     #dots button.cur{transform:scale(1.35)}
     #dots button span{display:none}
-    #hint{display:none}
+    #hint{bottom:auto;top:calc(max(8px, env(safe-area-inset-top)) + 128px);font-size:11px;padding:6px 12px}
+    #hint .arrow{display:none}
+    body.mode-map #hint{display:none}
     #panel{left:0;right:0;bottom:0;width:auto;max-height:min(46dvh, 340px);overflow:auto;
       -webkit-overflow-scrolling:touch;padding:2px 16px calc(12px + env(safe-area-inset-bottom));
       border-radius:18px 18px 0 0;border-bottom:0}
@@ -177,6 +179,7 @@
     #brand{padding:4px 10px}
     .toprow{flex:1;min-width:0}
     #viewbar{flex:1 1 260px;width:auto}
+    #hint{top:auto;bottom:calc(10px + env(safe-area-inset-bottom))}
     #panel{max-height:min(52dvh, 200px)}
     #title{font-size:16px;margin:4px 0 4px}
     #desc{font-size:12.5px;line-height:1.4}
@@ -4031,6 +4034,14 @@ three/build/three.module.js:
 }
 </script>
 <script>
+(function () {   // older Safari / iOS lack some canvas + array APIs the scene uses
+  var P = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+  if (P && !P.roundRect) P.roundRect = function (x, y, w, h, r) {
+    r = Math.min(typeof r === 'number' ? r : (r && r[0]) || 0, w / 2, h / 2);
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+  if (!Array.prototype.flatMap) Array.prototype.flatMap = function (f, t) { return Array.prototype.concat.apply([], this.map(f, t)); };
+})();
 try {
 /* ==========================================================================
    1) WORKFLOW CONFIG  ← EDIT THIS SECTION TO BUILD YOUR OWN JOURNEY
@@ -4312,6 +4323,7 @@ function detectStartTier() {
   if (q === 'high' || q === '0') return 0;
   if (q === 'mid' || q === '1') return 1;
   if (q === 'low' || q === '2') return 2;
+  if (q === 'phone' || q === '3') return 3;
   const coarse = matchMedia('(pointer: coarse)').matches;
   const small = Math.min(screen.width || innerWidth, screen.height || innerHeight) <= 520 || Math.min(innerWidth, innerHeight) <= 520;
   const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
@@ -4319,29 +4331,39 @@ function detectStartTier() {
   const save = !!(conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g'));
   const veryLow = (mem != null && mem <= 2) || (cores != null && cores <= 2) || save;
   const low = coarse || small || (mem != null && mem <= 4) || (cores != null && cores <= 4 && (coarse || small));
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // Safari exposes no deviceMemory
+  if ((ios || coarse) && isPhone()) return 3;                      // phones get the lightest profile
+  if (ios) return 2;
   if (veryLow) return 2;
   if (low) return 1;
   return 0;
 }
 const QUALITY_TIERS = [
   { pr: () => Math.min(devicePixelRatio || 1, 2), aa: true, fog: 0.0016, tone: true,
-    clouds: { sea: 15, mid: 20, near: 14, high: 7 }, cloudPuff: 1,
+    clouds: { sea: 15, mid: 20, near: 14, high: 7 }, cloudPuff: 1, ambient: 5, owlLite: false, boardScale: 1, boardWin: [4.5, 6.5], aniso: 8, fpsCap: 0,
     streaks: 230, motes: 260, feathers: 18, parts: 7,
     skySeg: [32, 20], peakSeg: [9, 6], peakStep: 100, peakFore: true, peakMid: true,
     ring: [14, 72], outer: [8, 96], film: 40, arc: [6, 28],
     tube: [96, 8], cone: 14, clock: 40, particleSeg: [10, 10], rounded: 4 },
   { pr: () => Math.min(devicePixelRatio || 1, 1.5), aa: false, fog: 0.0012, tone: true,
-    clouds: { sea: 8, mid: 10, near: 6, high: 4 }, cloudPuff: 0.6,
+    clouds: { sea: 8, mid: 10, near: 6, high: 4 }, cloudPuff: 0.6, ambient: 3, owlLite: false, boardScale: 0.75, boardWin: [4, 5.5], aniso: 4, fpsCap: 0,
     streaks: 80, motes: 90, feathers: 7, parts: 4,
     skySeg: [20, 12], peakSeg: [7, 4], peakStep: 140, peakFore: true, peakMid: true,
     ring: [10, 40], outer: [6, 48], film: 24, arc: [5, 16],
     tube: [48, 6], cone: 8, clock: 20, particleSeg: [6, 6], rounded: 2 },
   { pr: () => Math.min(devicePixelRatio || 1, 1.15), aa: false, fog: 0, tone: false,
-    clouds: { sea: 5, mid: 6, near: 3, high: 0 }, cloudPuff: 0.5,
+    clouds: { sea: 5, mid: 6, near: 3, high: 0 }, cloudPuff: 0.5, ambient: 1, owlLite: true, boardScale: 0.6, boardWin: [3.2, 4.5], aniso: 2, fpsCap: 0,
     streaks: 36, motes: 40, feathers: 3, parts: 3,
     skySeg: [16, 10], peakSeg: [6, 3], peakStep: 180, peakFore: false, peakMid: true,
     ring: [8, 28], outer: [5, 32], film: 16, arc: [4, 12],
-    tube: [32, 5], cone: 6, clock: 16, particleSeg: [5, 5], rounded: 1 }
+    tube: [32, 5], cone: 6, clock: 16, particleSeg: [5, 5], rounded: 1 },
+  // phones (iPhone Safari etc.): small render target, few clouds, no crags/goats/ambient owls, light owl model, small lazy info boards, 30 fps
+  { pr: () => Math.min(devicePixelRatio || 1, 1.25), aa: false, fog: 0, tone: false,
+    clouds: { sea: 4, mid: 4, near: 2, high: 0 }, cloudPuff: 0.5, ambient: 0, owlLite: true, boardScale: 0.75, boardWin: [3, 4], aniso: 1, fpsCap: 30,
+    streaks: 24, motes: 24, feathers: 2, parts: 2,
+    skySeg: [12, 8], peakSeg: [5, 3], peakStep: 240, peakFore: false, peakMid: true,
+    ring: [6, 20], outer: [4, 24], film: 12, arc: [3, 8],
+    tube: [24, 4], cone: 5, clock: 12, particleSeg: [4, 4], rounded: 1 }
 ];
 const startTier = detectStartTier();
 const QT = QUALITY_TIERS[startTier];
@@ -4459,7 +4481,7 @@ const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading
   }
   // rocky crags close to the route (little snow, steep) where the mountain goats climb
   let side = 1;
-  for (let z = zFar - 150; z < zNear + 150; z += 85 + r() * 40) {
+  if (QT.peakFore) for (let z = zFar - 150; z < zNear + 150; z += 85 + r() * 40) {
     side = -side; const rad = 21 + r() * 8, h = 56 + r() * 22;
     const m = add(side * (38 + r() * 12), z, rad, h, 0.93, 'fore'); peakList.push({ m, rad, h, crag: true });
   }
@@ -4568,7 +4590,8 @@ function makeGoat() {                                  // faces +z, feet on y = 
   return { g, body, head, legs };
 }
 const goats = [], Y_UP = V3(0, 1, 0);
-(function placeGoats() {
+setTimeout(function placeGoats() {   // deferred like the ambient owls; skipped on phones (no crags there)
+  if (!QT.peakFore) return;
   const crags = peakList.filter((p) => p.crag); if (!crags.length) return;
   const gr = rng(131), rc = new THREE.Raycaster(), per = QT.peakFore ? 2 : 1;
   mountains.updateMatrixWorld(true);
@@ -4591,7 +4614,7 @@ const goats = [], Y_UP = V3(0, 1, 0);
       goats.push({ ...model, peak: pk.m, P, N: Nn, cum, total: cum[n - 1], s: gr() * cum[n - 1], dir: gr() < 0.5 ? 1 : -1, wait: gr() * 3, wa: 0, phase: gr() * 6.28, S, ph: gr() * 6.28 });
     }
   });
-})();
+}, 1200);
 const _gp = V3(), _gn = V3(), _ga = V3(), _gb = V3(), _gf = V3(), _gx = V3(), _gm = new THREE.Matrix4();
 function goatAt(go, s, outP, outN) {
   let i = 0; while (i < go.cum.length - 2 && go.cum[i + 1] < s) i++;
@@ -4808,7 +4831,7 @@ const GLOW_TEX = (() => {   // soft radial falloff (fades to nothing at the edge
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 function drawAdPoster(ad, tex) {
-  const W = 1024, H = 576, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const W = 1024, H = 576, K = QT.boardScale || 1, c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K); const g = c.getContext('2d'); g.scale(K, K);
   const th = new THREE.Color(ad.theme || '#4f46e5'), dark = th.clone().multiplyScalar(0.32).getStyle(), mid = th.getStyle();
   const FONT = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif';
   const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, dark); gr.addColorStop(1, mid); g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -4830,7 +4853,7 @@ function drawAdPoster(ad, tex) {
 const TONES = { good: '#22c55e', warn: '#f59e0b', bad: '#ef4444', info: '#38bdf8' };
 function fmtTime(at) { const d = new Date(at); return isNaN(d) ? String(at) : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
 function drawInfoBoard(n, a, stepNo) {
-  const W = 896, H = 560, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const W = 896, H = 560, K = QT.boardScale || 1, c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K); const g = c.getContext('2d'); g.scale(K, K);   // smaller backing canvas on weak devices
   const T = TYPES[n.type] || { name: n.type || 'Step', color: '#6366f1' }, col = new THREE.Color(T.color), colS = col.getStyle(), colD = col.clone().multiplyScalar(0.5).getStyle();
   const SANS = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif', MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#111a30'); bg.addColorStop(1, '#0b1224'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -4886,7 +4909,7 @@ function drawInfoBoard(n, a, stepNo) {
 }
 function makeBoard(canvas, theme, pw, ph) {                                       // floating sign: framed two-sided panel, glow, hover thrusters
   const g = new THREE.Group(), th = new THREE.Color(theme);
-  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; g.userData.tex = tex;
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(QT.aniso || 4, renderer.capabilities.getMaxAnisotropy()); g.userData.tex = tex;
   const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
   const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); front.position.z = 0.1;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); back.rotation.y = Math.PI; back.position.z = -0.1;   // readable from either side
@@ -4909,36 +4932,62 @@ function makeAdBoard(ad, pw = 9) {
   if (ad.image) g.userData.tex.image = drawAdPoster(ad, g.userData.tex);          // re-draw so the image can update the texture once loaded
   return g;
 }
-(function placeBillboards() {
+/* Boards are described up front (cheap) but their meshes + canvas textures are only built while the owl is near (billboard window,
+   per quality tier) and disposed when it has moved on, so memory stays small (important on phones). */
+let boardPortrait = null;
+const railPts = segs.flatMap((s) => s.curve.getPoints(24));
+function disposeBoard(d) {
+  if (!d.g) return;
+  scene.remove(d.g);
+  d.g.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []).forEach((m) => { if (m.map && m.map !== GLOW_TEX) m.map.dispose(); m.dispose(); });
+  });
+  d.g = null; d.k = 0;
+}
+function materializeBoard(d) {
+  const g = d.info ? makeBoard(drawInfoBoard(d.n, d.a, d.step + 1), (TYPES[d.n.type] || {}).color || '#6366f1', d.pw, d.pw * 560 / 896) : makeAdBoard(d.ad, d.pw);
+  g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; g.visible = false; scene.add(g); d.g = g;
+  if (boardPortrait) g.traverse((o) => { if (o.material) { o.renderOrder = 20; o.material.depthTest = false; } });   // phone card: always drawn in front of the rail
+}
+function buildBoardLayout() {
+  billboards.forEach(disposeBoard); billboards.length = 0;
   const BB = WORKFLOW.billboards || {};
+  boardPortrait = innerWidth / innerHeight < 0.85;
   if (BB.enabled === false) return;
   const rr = rng(BB.seed || 11), act = WORKFLOW.activity || {};
   const ads = BB.ads || [], pinned = new Map(ads.filter((a) => a.step).map((a) => [a.step, a])), loose = ads.filter((a) => !a.step), fill = loose.length ? loose : SAMPLE_ADS;
   const k0 = Math.floor(rr() * fill.length);
-  const railPts = segs.flatMap((s) => s.curve.getPoints(24));
   const free = (x, z, d, gap) => railPts.every((q) => Math.hypot(q.x - x, q.z - z) >= d) && G.nodes.every((n) => Math.hypot(n.pos.x - x, n.pos.z - z) >= d + 1)
-    && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= gap)
+    && billboards.every((b) => Math.hypot(b.x - x, b.z - z) >= gap)
     && peakList.every((c) => Math.hypot(c.m.position.x - x, c.m.position.z - z) >= 16);   // keep signs off the goat crags
   const spot = (P, side0, dz, offs) => { for (const off of offs) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, 5.4, 8)) return { x, z, sd }; } return null; };
-  const put = (g, s, y, extra) => { g.position.set(s.x, y, s.z); g.rotation.y = -s.sd * 0.22; scene.add(g); billboards.push({ g, y, ph: rr() * 6.28, k: 0, ...extra }); };
+  const add = (d) => billboards.push({ g: null, k: 0, ph: rr() * 6.28, ...d });
   const OFFS = [8.8, 11, 14, 17];
-  // every ring gets a STATIC information card on its left and a STATIC billboard on its right (they only move out of the way of neighbouring lanes)
+  // every ring: a STATIC information card on its left and a STATIC billboard on its right.
+  // Portrait phones are too narrow for side boards, so there the information card hangs below the ring and billboards are skipped.
   G.tour.forEach((n, i) => {
-    const y = n.pos.y + 1.8;
     if (BB.info !== false) {
-      const a = act[n.id] || { text: n.description || '' }, s = spot(n.pos, -1, -4, OFFS);              // no activity data → the card shows the step description
-      if (s && (act[n.id] || a.text)) put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', 6.4, 6.4 * 560 / 896), s, y, { step: i, info: true });
+      const a = act[n.id] || { text: n.description || '' };
+      if (boardPortrait) { if (act[n.id] || a.text) add({ info: true, n, a, step: i, x: n.pos.x, z: n.pos.z - 2, y: n.pos.y - 8.4, yaw: 0, pw: 10.4 }); }
+      else { const s = spot(n.pos, -1, -4, OFFS); if (s && (act[n.id] || a.text)) add({ info: true, n, a, step: i, x: s.x, z: s.z, y: n.pos.y + 1.8, yaw: -s.sd * 0.22, pw: 6.4 }); }
     }
+    if (boardPortrait) return;
     if (G.nodes.some((m) => m !== n && Math.abs(m.pos.z - n.pos.z) < 4)) return;                      // split decision (two rings side by side): no billboard on this step
     const ad = pinned.get(n.id) || (BB.mode === 'data' ? null : fill[(k0 + i) % fill.length]);           // billboard: the ad mapped to this step, else a random sample ad
-    if (ad) { const s = spot(n.pos, 1, -4, OFFS); if (s) put(makeAdBoard(ad, 6.4), s, y, { ad, step: i }); }
+    if (ad) { const s = spot(n.pos, 1, -4, OFFS); if (s) add({ ad, step: i, x: s.x, z: s.z, y: n.pos.y + 1.8, yaw: -s.sd * 0.22, pw: 6.4 }); }
   });
-})();
+}
+buildBoardLayout();
 function tickBillboards(time, blend, dt) {
+  const win = boardPortrait ? [1.2, 2] : (QT.boardWin || [4.5, 6.5]); let made = 0;   // portrait phones: only the current step's card
   billboards.forEach((b) => {
-    b.g.visible = blend < 0.4;
+    const dist = Math.abs(sEff - b.step);
+    if (!b.g) { if (dist < win[0] && made < 1 && blend < 0.4) { materializeBoard(b); made++; } else return; }   // at most one new board per frame
+    else if (dist > win[1]) { disposeBoard(b); return; }
+    b.g.visible = blend < 0.4 && (!boardPortrait || dist < 0.8);
     if (b.info) {                                                                       // the card for the step the owl is at brightens a little
-      const on = Math.abs(sEff - b.step) < 0.5 ? 1 : 0; b.k += (on - b.k) * (1 - Math.exp(-dt * 4));
+      const on = dist < 0.5 ? 1 : 0; b.k += (on - b.k) * (1 - Math.exp(-dt * 4));
       b.g.scale.setScalar(0.96 + 0.06 * b.k); b.g.userData.glow.material.opacity = 0.28 + 0.3 * b.k;
     }
     b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.12; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.008;
@@ -5009,7 +5058,7 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
   };
 
   /* ---- feather geometry: curved, tapered, rounded tip, smooth normals; length along +x, width along z ---- */
-  const featherGeo = (len, w, droop = 0.06, nl = 9, nw = 4) => {
+  const featherGeo = (len, w, droop = 0.06, nl = lite ? 5 : 9, nw = lite ? 2 : 4) => {
     const pos = [], uv = [], idx = [];
     for (let i = 0; i <= nl; i++) {
       const t = i / nl, prof = Math.pow(Math.max(0, 1 - Math.pow(t, 2.4)), 0.5) * (0.55 + 0.45 * Math.min(1, t / 0.15));
@@ -5139,18 +5188,18 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
   owl.scale.setScalar(1.1);
   return { owl, wings, head, tail, feet };
 }
-const OWL = makeOwl();
+const OWL = makeOwl(!!QT.owlLite);
 /* ---------- ambient owls: other snowy owls that fly through the scene at random (lighter model, fewer feathers) ----------
    Each one spawns now and then relative to the hero owl's view, flies a pass (toward the camera, away along the route or
    crossing it high/low), weaving and gliding, then despawns. Count is capped by the quality tier; hidden in the 2D view. */
 const ambientOwls = [];
-(function makeAmbientOwls() {
-  const n = QT.peakFore ? 5 : QT.peakMid ? 3 : 0;
+setTimeout(function makeAmbientOwls() {   // built shortly after the first frame so the scene appears sooner
+  const n = QT.ambient || 0;
   for (let i = 0; i < n; i++) {
     const o = makeOwl(true, 17 + i * 29); o.owl.visible = false; o.owl.rotation.order = 'YXZ'; scene.add(o.owl);
     ambientOwls.push({ ...o, on: false, wait: 3 + i * 3.5 + Math.random() * 4, v: V3(), life: 0, ph: Math.random() * 6.28, freq: 1.5 + Math.random() * 0.6, weave: Math.random() * 6.28, sc: 0.8 + Math.random() * 0.3 });
   }
-})();
+}, 700);
 const _aF = V3(), _aR = V3();
 function spawnAmbient(a) {
   _aF.set(fwd.x, 0, fwd.z); if (_aF.lengthSq() < 1e-4) _aF.set(0, 0, -1); _aF.normalize();       // the way the camera is looking (follows reversals)
@@ -5268,7 +5317,7 @@ G.tour.forEach((n, i) => {
 /* ---------- scroll mapping ---------- */
 let maxScroll = 1;
 function layoutTrack() {
-  $('#track').style.height = ((N - 1) * TUNE.scrollPerStep * 100 + 100) + 'dvh';
+  $('#track').style.height = Math.round(((N - 1) * TUNE.scrollPerStep + 1) * innerHeight) + 'px';   // px, not dvh: older iOS ignores dvh
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
 }
 let settling = false, settleTimer = 0;
@@ -5407,11 +5456,7 @@ function mapShiftX() {
   const halfH = MAP_HALF_H / mapZoom;
   return ((visualCy - h / 2) / h) * halfH * 2;
 }
-function viewShiftY() {
-  if (!isPhone()) return 0;
-  const c = chromeBox();
-  return Math.round((c.bottom - c.top) * 0.58);
-}
+function viewShiftY() { return 0; }   // first-person no longer has a bottom sheet to make room for
 function fitMapZoom() {
   const b = graphBounds(); const pad = 4;
   const needW = b.w + pad * 2, needH = b.h + pad * 2;
@@ -5429,8 +5474,8 @@ function updateViewButtons() {
   $('#btn-fit').textContent = map ? 'Fit' : 'Reset';
   document.body.classList.toggle('mode-map', map);
   const hint = $('#hint');
-  if (map) hint.innerHTML = 'Scroll to inspect · Drag to pan<span class="arrow">↓</span>';
-  else hint.innerHTML = 'Scroll to fly to the next step<span class="arrow">↓</span>';
+  if (map) hint.innerHTML = (matchMedia('(pointer: coarse)').matches ? 'Swipe to inspect · Drag to pan' : 'Scroll to inspect · Drag to pan') + '<span class="arrow">↓</span>';
+  else hint.innerHTML = (matchMedia('(pointer: coarse)').matches ? 'Swipe up to fly to the next step' : 'Scroll to fly to the next step') + '<span class="arrow">↓</span>';
 }
 function setMode(next) {
   const t = next === 'map' || next === '2d' || next === 1 ? 1 : 0;
@@ -5702,7 +5747,7 @@ function lerpMat4(out, a, b, t) {
 
 
 function applyTier(t) {
-  t = clamp(t | 0, 0, 2);
+  t = clamp(t | 0, 0, 3);
   Q.tier = t;
   const C = QUALITY_TIERS[t];
   renderer.setPixelRatio(C.pr());
@@ -5748,13 +5793,14 @@ function qualityTick(dt) {
   ftAccum += raw; ftN++;
   if (ftN >= 50) {
     const avg = ftAccum / ftN; ftAccum = 0; ftN = 0;
-    if (avg > 22 && Q.tier < 2 && ftCool <= 0) { applyTier(Q.tier + 1); ftCool = 3; }
+    if (avg > (QT.fpsCap ? 40 : 22) && Q.tier < 3 && ftCool <= 0) { applyTier(Q.tier + 1); ftCool = 3; }
   }
   if (ftCool > 0) ftCool -= dt;
 }
 
 function resize() {
   const w = innerWidth, h = innerHeight;
+  if ((w / h < 0.85) !== boardPortrait) buildBoardLayout();   // portrait <-> landscape: different board layout
   document.body.classList.toggle('phone', isPhone());
   if (isPhone() && !sheetUser) setSheet(innerHeight > 540);
   else setSheet(isPhone() ? sheetOpen : true);
@@ -6129,9 +6175,13 @@ function frame() {
 }
 
 let running = false;
-function loop() {
+let lastFrameT = 0;
+function loop(now) {
   if (document.hidden) { running = false; return; }
   running = true;
+  const gap = QT.fpsCap ? 1000 / QT.fpsCap - 4 : 0;                    // phones: cap the frame rate (battery, heat)
+  if (gap && now && now - lastFrameT < gap) { requestAnimationFrame(loop); return; }
+  lastFrameT = now || 0;
   frame();
   requestAnimationFrame(loop);
 }
@@ -6147,6 +6197,7 @@ window.__journey = {
   get cam() { return { fov: camera.fov, aspect: camera.aspect, pos: camera.position.toArray().map((v) => +v.toFixed(1)), vo: camera.view ? { ...camera.view } : null }; },
   get ambient() { return ambientOwls.map((o) => { const nd = o.owl.position.clone().project(camera); return { on: o.on, mode: o.mode, ndc: [+nd.x.toFixed(2), +nd.y.toFixed(2), +nd.z.toFixed(3)], p: o.owl.position.toArray().map((v) => Math.round(v)) }; }); },
   spawnAmbient(i) { if (ambientOwls[i]) spawnAmbient(ambientOwls[i]); },
+  get gpu() { const i = renderer.info; return { textures: i.memory.textures, geometries: i.memory.geometries, calls: i.render.calls, triangles: i.render.triangles, programs: (i.programs || []).length, pr: renderer.getPixelRatio(), size: [renderer.domElement.width, renderer.domElement.height] }; },
   get pos() { return shipPos.toArray(); }, get flap() { return { amp: +0, phase: wingPhase }; }, get kEff() { return kEff; },
   get mode() { return modeTarget === 1 ? 'map' : 'fp'; }, get modeT() { return modeT; },
   get zoom() { return modeTarget === 1 ? mapZoom : fpZoom; },

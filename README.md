@@ -11,6 +11,9 @@ A Claude Code plugin with one skill that turns a marketing automation, customer 
 ## Use
 Ask Claude something like: "Turn this onboarding email sequence into an interactive journey page" and paste or describe the steps, decisions and outcomes. Claude copies the bundled template, swaps in your journey data, checks it in a headless browser and returns the HTML file.
 
+## Phones
+The page detects iPhone/Android and switches to a light profile (small render target, no goats or ambient owls, lazily built info cards, 30 fps). In portrait only the current step's information card is shown, below the ring. Append `?quality=high|mid|low|phone` to force a profile when testing.
+
 ## Layout
 - `.claude-plugin/` plugin and marketplace manifests
 - `skills/marketing-journey-explorer/SKILL.md` the skill

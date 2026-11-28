@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.10.0)
+# Scene spec: clouds, crags and mountain goats (current: v0.11.0)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -27,3 +27,24 @@ Other snowy owls fly through the scene at random (`makeAmbientOwls`, `spawnAmbie
 - Count by quality tier: 5 / 3 / 0 (the lowest tier has none). Hidden in the 2D view and under reduced motion (they never spawn).
 - Each owl idles 3–20 s, then spawns relative to where the camera is looking (so it works when the route is flown in reverse) and flies one pass: **toward** the camera from 160–210 ahead (40%), **away** along the route (30%), or **across** the route high (7–13 above) or low (7–13 below), clear of the boards (30%). Lateral offset 14–28, speed 9–15, lazy S-weave, banking into the weave, flap/glide cycles, feet tucked, head tilted down. Despawns when it is >60 behind, >260 ahead, >48 to the side or older than 40 s.
 - `window.__journey.ambient` / `spawnAmbient(i)` expose state and force a spawn for debugging.
+
+## Mobile and performance (iPhone Safari)
+**Why the page failed on iPhone and what fixed it**
+- `CanvasRenderingContext2D.roundRect` does not exist before iOS 16 and the board/ad posters call it, which threw and stopped the whole scene. A small polyfill (plus `Array.prototype.flatMap`) now runs first.
+- The scroll track was sized in `dvh`, unsupported before iOS 15.4 (the page had nothing to scroll). It is now sized in px from `innerHeight`.
+- `backdrop-filter` also gets the `-webkit-` prefix (Safari < 18).
+- iPhone Safari exposes neither `deviceMemory` nor `connection`, so the old detection treated an iPhone as a mid-range desktop. Detection now recognises iOS (including iPadOS reporting as a Mac) and phone-sized touch screens.
+
+**Quality tier 3 ("phone")** is chosen automatically for iOS / coarse-pointer phones (`isPhone()`: width ≤ 900 or height ≤ 540); iPads and other iOS devices get tier 2. Force a tier with `?quality=high|mid|low|phone` (or 0–3). Tier 3: pixel ratio ≤ 1.25, no antialiasing/tone mapping/fog, 4/4/2 sea/mid/near clouds and no cirrus, low-poly peaks with no crags (so no goats), **no ambient owls**, lite hero owl (240/110 feathers, 5×2-segment feather geometry, 3 covert rows, 6 primaries), poster canvases at 0.75 scale, anisotropy 1, a **30 fps cap**, and the adaptive-quality check tolerates the cap. Every tier now also sets `ambient`, `owlLite`, `boardScale`, `boardWin`, `aniso`, `fpsCap`.
+
+**Measured on an iPhone 14 profile (Chromium emulation, 390×664 @3x), first view, before → after:** draw calls 575 → 284, triangles ~124k → ~25k, textures 32 → 13, geometries 519 → 238, render target 585×996 → 487×830, no goats/ambient owls. With the lazy portrait card only (one board at a time): ~125 calls, ~16k triangles.
+
+**Boards are lazy.** Board descriptors are built up front (cheap). Meshes and canvas textures are created only while the owl is within `boardWin[0]` steps (one new board per frame) and disposed (geometry, materials, textures) beyond `boardWin[1]`, per the three.js guidance that resources are never freed automatically and each uncompressed 1024² texture costs ~4–6 MB.
+
+**Deferred extras.** Ambient owls (+0.7 s) and goats (+1.2 s) are built after the first frame so the scene appears sooner.
+
+**Portrait phones** (aspect < 0.85) have no room for side boards: only the current step's information card is shown, hanging below the ring (10.4 wide, drawn on top of the rail, no billboards). Landscape phones keep the left card / right billboard layout. The layout rebuilds when the device rotates. The first-person view no longer reserves room for the bottom sheet (`viewShiftY()` is 0) and the swipe hint reads "Swipe up to fly to the next step".
+
+**Verifying without a phone:** Playwright with the `iPhone 14` / `iPhone 14 landscape` device descriptors on Chromium, dispatching DOM `TouchEvent`s for swipes (CDP `synthesizeScrollGesture` does not emit them); `window.__journey.gpu` reports draw calls, triangles, textures and geometries. Real-device testing on iOS Safari is still needed (WebKit was not available in the build environment).
+
+**Ideas taken from the three.js manual** (threejs.org/manual, fetched while writing this): fewer meshes/nodes cut draw-call overhead (optimize-lots-of-objects); dispose geometries, materials and textures yourself (how-to-dispose-of-objects, cleanup); do not blindly use `devicePixelRatio` (responsive); avoid rendering more often than needed (rendering-on-demand, hence the 30 fps cap); keep the viewport meta tag correct for mobile (faq).
