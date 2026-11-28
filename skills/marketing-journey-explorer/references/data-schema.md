@@ -55,7 +55,7 @@ Rendering rules: header shows the step number, label, node type and the status c
 - **Form fill / trigger:** Form name; event Submitted; `payload` = the submission fields.
 - **Wait:** Wait length; events Started / Ended. **Decision:** Rule and Result. **Action:** the field changed, record id, owner.
 
-Layout: cards and billboards are **static**. Each ring has its information card at lateral 8.8 to the left and a billboard at 8.8 to the right (4 units ahead of the gate, 1.8 up, angled slightly inward). They keep clear of rails, gates, crags and each other, so if a side is blocked (e.g. by a neighbouring branch lane) the board moves further out or to the other side. The card for the step the owl is at brightens slightly. Boards are hidden in the 2D map.
+Layout: cards and billboards are **static**. Each ring has its information card at lateral 8.8 to the left and a billboard at 8.8 to the right (4 units ahead of the gate, 1.8 up, angled slightly inward). **Split decisions:** steps whose ring has a sibling at the same depth (two rings side by side, e.g. the two branches after a decision) get **no billboard**, only their information card. Boards keep clear of rails, gates, crags and each other, so if a side is blocked (e.g. by a neighbouring branch lane) the board moves further out or to the other side. The card for the step the owl is at brightens slightly. Boards are hidden in the 2D map.
 
 ## billboards (optional): the billboard on the right of every ring
 ```js

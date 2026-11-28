@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.7.1)
+# Scene spec: clouds, crags and mountain goats (current: v0.10.0)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -20,3 +20,10 @@ Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mounta
 
 ## Tuning knobs
 Goat count per crag (`per`), scale `S`, path heights (`t0`, `t1`), speeds in `tickGoats`, crag spacing/size in the crag loop, `CLOUD_KINDS` (counts, sizes, `flat`, `op`), puff counts and the blob/bump counts in `cloudTexture`.
+
+## Ambient owls
+Other snowy owls fly through the scene at random (`makeAmbientOwls`, `spawnAmbient`, `tickAmbientOwls`).
+- Same model as the hero via `makeOwl(lite, seed)`: `lite` uses ~40% of the body/head feathers, 3 covert rows, 6 primaries per layer; each owl gets its own `seed` so the barring differs. Scale 0.88–1.21.
+- Count by quality tier: 5 / 3 / 0 (the lowest tier has none). Hidden in the 2D view and under reduced motion (they never spawn).
+- Each owl idles 3–20 s, then spawns relative to where the camera is looking (so it works when the route is flown in reverse) and flies one pass: **toward** the camera from 160–210 ahead (40%), **away** along the route (30%), or **across** the route high (7–13 above) or low (7–13 below), clear of the boards (30%). Lateral offset 14–28, speed 9–15, lazy S-weave, banking into the weave, flap/glide cycles, feet tucked, head tilted down. Despawns when it is >60 behind, >260 ahead, >48 to the side or older than 40 s.
+- `window.__journey.ambient` / `spawnAmbient(i)` expose state and force a spawn for debugging.

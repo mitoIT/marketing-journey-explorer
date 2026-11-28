@@ -4929,6 +4929,7 @@ function makeAdBoard(ad, pw = 9) {
       const a = act[n.id] || { text: n.description || '' }, s = spot(n.pos, -1, -4, OFFS);              // no activity data → the card shows the step description
       if (s && (act[n.id] || a.text)) put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', 6.4, 6.4 * 560 / 896), s, y, { step: i, info: true });
     }
+    if (G.nodes.some((m) => m !== n && Math.abs(m.pos.z - n.pos.z) < 4)) return;                      // split decision (two rings side by side): no billboard on this step
     const ad = pinned.get(n.id) || (BB.mode === 'data' ? null : fill[(k0 + i) % fill.length]);           // billboard: the ad mapped to this step, else a random sample ad
     if (ad) { const s = spot(n.pos, 1, -4, OFFS); if (s) put(makeAdBoard(ad, 6.4), s, y, { ad, step: i }); }
   });
@@ -4950,9 +4951,9 @@ function tickBillboards(time, blend, dt) {
    with generated barb/bar canvases and a bump map) laid in overlapping rows, plus a warm fresnel
    rim glow that echoes backlit feathers. No external assets. Rig handles returned:
    wings[] {root,mid,tip}, head, tail, feet[] (hip pivots).                                         */
-function makeOwl() {
+function makeOwl(lite = false, seed = 7) {          // lite = lighter model for the ambient owls (fewer feathers)
   const owl = new THREE.Group();
-  const r = rng(7);
+  const r = rng(seed);
   const ASPECT = 0.5;                                   // feather geometry: length 1, width 0.5
   const BROWN = 'rgba(66,48,38,', BROWN_SOFT = 'rgba(112,88,72,';
 
@@ -5051,14 +5052,14 @@ function makeOwl() {
   const bodyU = new THREE.IcosahedronGeometry(0.97, 3); bodyU.scale(0.58, 0.56, 1.0);
   const bodyG = new THREE.Group(); bodyG.scale.x = 0.86; owl.add(bodyG);       // slimmer body (wings, head and legs are placed to match)
   bodyG.add(new THREE.Mesh(bodyU, under));
-  coat(bodyG, { radii: [0.58, 0.56, 1.0], count: 620, len: 0.4, tilt: 0.38, lift: 0.045, mats: { plain: FM.plain, chev: FM.chev },
+  coat(bodyG, { radii: [0.58, 0.56, 1.0], count: lite ? 240 : 620, len: 0.4, tilt: 0.38, lift: 0.045, mats: { plain: FM.plain, chev: FM.chev },
     pick: (d, rr) => (d.y > 0.1 ? (rr() < 0.5 ? 'chev' : 'plain') : (d.y > -0.3 && rr() < 0.12 ? 'chev' : 'plain')) });
 
   // head: round, no ear tufts. Down-soft feather coat; facial disc feathers radiate out from the beak.
   const head = new THREE.Group(); head.position.set(0, 0.52, -0.72); head.scale.x = 0.92; owl.add(head);
   const skull = new THREE.IcosahedronGeometry(0.46, 3); skull.scale(1.04, 0.94, 0.94); head.add(new THREE.Mesh(skull, under));
   const eyeAt = [new THREE.Vector3(-0.2, 0.05, -0.43), new THREE.Vector3(0.2, 0.05, -0.43)], beakAt = new THREE.Vector3(0, -0.1, -0.46);
-  coat(head, { radii: [0.48, 0.44, 0.44], count: 300, len: 0.2, tilt: 0.45, lift: 0.025, mats: { plain: FM.plain, chev: FM.chev },
+  coat(head, { radii: [0.48, 0.44, 0.44], count: lite ? 110 : 300, len: 0.2, tilt: 0.45, lift: 0.025, mats: { plain: FM.plain, chev: FM.chev },
     flow: (P, n) => (P.z < -0.12 ? new THREE.Vector3().subVectors(P, beakAt) : new THREE.Vector3(0, 0, 1)),
     pick: (d, rr) => { const P = new THREE.Vector3(d.x * 0.48, d.y * 0.44, d.z * 0.44); if (eyeAt.some((e) => Math.hypot(P.x - e.x, P.y - e.y) < 0.15 && P.z < -0.2)) return null; return d.y > 0.45 && rr() < 0.5 ? 'chev' : 'plain'; } });
   [-1, 1].forEach((sx) => {
@@ -5101,16 +5102,17 @@ function makeOwl() {
     const shoulder = new THREE.Group(); shoulder.position.set(sd * 0.44, 0.16, -0.15); shoulder.scale.x = sd; owl.add(shoulder);
     const root = new THREE.Group(); shoulder.add(root);
     root.add(hull([[0, 0.09, -0.55], [0, -0.05, -0.55], [0, 0.09, 0.75], [0, -0.05, 0.75], [1.0, 0.05, -0.42], [1.0, -0.04, -0.42], [1.0, 0.05, 1.0], [1.0, -0.04, 1.0]], under));
-    wingRows(root, 0.04, 1.0, [0.09, 0.05], [-0.55, -0.42], [0.75, 1.0], 4, 0.095);
+    wingRows(root, 0.04, 1.0, [0.09, 0.05], [-0.55, -0.42], [0.75, 1.0], lite ? 3 : 4, lite ? 0.15 : 0.095);
     const mid = new THREE.Group(); mid.position.set(1.0, 0, 0); root.add(mid);
     mid.add(hull([[0, 0.05, -0.42], [0, -0.04, -0.42], [0, 0.05, 1.0], [0, -0.04, 1.0], [0.8, 0.03, -0.3], [0.8, -0.03, -0.3], [0.8, 0.03, 1.1], [0.8, -0.03, 1.1]], under));
-    wingRows(mid, 0.0, 0.8, [0.05, 0.03], [-0.42, -0.3], [1.0, 1.1], 4, 0.095);
+    wingRows(mid, 0.0, 0.8, [0.05, 0.03], [-0.42, -0.3], [1.0, 1.1], lite ? 3 : 4, lite ? 0.15 : 0.095);
     const tip = new THREE.Group(); tip.position.set(0.8, 0, 0); mid.add(tip);
-    const NF = 9; // long fingered primaries in two layers (longer under-layer, banded upper layer)
+    const NF = lite ? 6 : 9; // long fingered primaries in two layers (longer under-layer, banded upper layer)
     for (let layer = 0; layer < 2; layer++) for (let i = 0; i < NF; i++) {
-      const len = (1.3 - i * 0.07 - (i === 0 ? 0.08 : 0)) * (layer ? 0.9 : 1.05), z0 = -0.28 + i * 0.17;
+      const q = i * 8 / (NF - 1);   // same spread whatever the feather count
+      const len = (1.3 - q * 0.07 - (i === 0 ? 0.08 : 0)) * (layer ? 0.9 : 1.05), z0 = -0.28 + q * 0.17;
       const f = feather(len, 0.25, layer ? FM.spot : FM.band, 0.1);
-      f.position.set(0, 0.006 + layer * 0.014, z0); f.rotation.y = -(i - 3) * 0.075 + (layer ? 0.03 : 0); f.rotation.z = (layer ? 0.04 : 0); tip.add(f);
+      f.position.set(0, 0.006 + layer * 0.014, z0); f.rotation.y = -(q - 3) * 0.075 + (layer ? 0.03 : 0); f.rotation.z = (layer ? 0.04 : 0); tip.add(f);
     }
     wings.push({ root, mid, tip });
   });
@@ -5138,6 +5140,56 @@ function makeOwl() {
   return { owl, wings, head, tail, feet };
 }
 const OWL = makeOwl();
+/* ---------- ambient owls: other snowy owls that fly through the scene at random (lighter model, fewer feathers) ----------
+   Each one spawns now and then relative to the hero owl's view, flies a pass (toward the camera, away along the route or
+   crossing it high/low), weaving and gliding, then despawns. Count is capped by the quality tier; hidden in the 2D view. */
+const ambientOwls = [];
+(function makeAmbientOwls() {
+  const n = QT.peakFore ? 5 : QT.peakMid ? 3 : 0;
+  for (let i = 0; i < n; i++) {
+    const o = makeOwl(true, 17 + i * 29); o.owl.visible = false; o.owl.rotation.order = 'YXZ'; scene.add(o.owl);
+    ambientOwls.push({ ...o, on: false, wait: 3 + i * 3.5 + Math.random() * 4, v: V3(), life: 0, ph: Math.random() * 6.28, freq: 1.5 + Math.random() * 0.6, weave: Math.random() * 6.28, sc: 0.8 + Math.random() * 0.3 });
+  }
+})();
+const _aF = V3(), _aR = V3();
+function spawnAmbient(a) {
+  _aF.set(fwd.x, 0, fwd.z); if (_aF.lengthSq() < 1e-4) _aF.set(0, 0, -1); _aF.normalize();       // the way the camera is looking (follows reversals)
+  _aR.set(-_aF.z, 0, _aF.x);                                                                       // camera-right
+  const side = Math.random() < 0.5 ? -1 : 1, lat = (14 + Math.random() * 14) * side, kind = Math.random(), sp = 9 + Math.random() * 6;
+  let ahead, vAhead, vSide = 0, y = (Math.random() - 0.5) * 16 + 1;
+  if (kind < 0.4) { ahead = 160 + Math.random() * 50; vAhead = -(sp + 4); a.mode = 'toward'; }             // flies toward the camera and out behind it
+  else if (kind < 0.7) { ahead = 25 + Math.random() * 50; vAhead = sp * 0.8; a.mode = 'away'; }             // flies on ahead along the route
+  else {                                                                                                    // crosses the route high above or low below the boards
+    ahead = 60 + Math.random() * 70; vAhead = (Math.random() - 0.5) * 3; vSide = -side * (sp + 1);
+    y = (Math.random() < 0.6 ? 7 + Math.random() * 6 : -(7 + Math.random() * 6)); a.mode = 'cross';
+  }
+  const startLat = a.mode === 'cross' ? side * 36 : lat;
+  a.owl.position.set(shipPos.x + _aF.x * ahead + _aR.x * startLat, shipPos.y + y, shipPos.z + _aF.z * ahead + _aR.z * startLat);
+  a.v.set(_aF.x * vAhead + _aR.x * vSide, (Math.random() - 0.5) * 0.8, _aF.z * vAhead + _aR.z * vSide);
+  a.life = 0; a.on = true; a.owl.visible = true; a.fx = _aF.clone(); a.fr = _aR.clone(); a.o0 = shipPos.clone(); a.owl.scale.setScalar(a.sc * 1.1);
+}
+function tickAmbientOwls(dt, time, blend) {
+  const hide = blend > 0.4;
+  ambientOwls.forEach((a) => {
+    if (hide) { a.owl.visible = false; return; }
+    if (!a.on) { a.wait -= dt; if (a.wait <= 0 && !reduceMotion) spawnAmbient(a); else return; }
+    a.owl.visible = true; a.life += dt;
+    const w = a.owl.position;
+    w.addScaledVector(a.v, dt);
+    const weave = Math.sin(time * 0.7 + a.weave) * 1.4;                                              // lazy S-curve across the pass
+    w.x += a.fr.x * weave * dt; w.z += a.fr.z * weave * dt; w.y += Math.sin(time * 0.9 + a.ph) * 0.5 * dt;
+    const yaw = Math.atan2(-(a.v.x + a.fr.x * weave), -(a.v.z + a.fr.z * weave)), sp = Math.hypot(a.v.x, a.v.z);
+    a.owl.rotation.set(-0.2 + Math.asin(clamp(a.v.y / Math.max(sp, 1), -1, 1)), yaw, -weave * 0.14);
+    const glide = 0.5 + 0.5 * Math.sin(time * 0.35 + a.ph * 2), amp = 0.12 + 0.3 * (1 - glide * 0.8);   // flap, then glide, then flap
+    const ph = time * a.freq * 6.283 + a.ph;
+    a.wings.forEach((wg) => { wg.root.rotation.set(0, -0.08, 0.2 + amp * Math.sin(ph)); wg.mid.rotation.z = amp * 0.75 * Math.sin(ph - 0.75) - 0.04; wg.tip.rotation.z = amp * 0.7 * Math.sin(ph - 1.5); });
+    a.tail.rotation.x = 0.08 * Math.sin(ph - 0.4); a.feet.forEach((ft) => { ft.rotation.x = -2.1; });
+    a.head.rotation.x = -0.26; a.head.rotation.y = Math.sin(time * 0.8 + a.ph) * 0.2;
+    const ra = (w.x - shipPos.x) * a.fx.x + (w.z - shipPos.z) * a.fx.z, rl = (w.x - shipPos.x) * a.fr.x + (w.z - shipPos.z) * a.fr.z;   // position relative to the hero's view
+    if (ra < -60 || ra > 260 || Math.abs(rl) > 48 || a.life > 40) { a.on = false; a.owl.visible = false; a.wait = 5 + Math.random() * 12; }
+  });
+}
+
 const rig = new THREE.Object3D(); rig.rotation.order = 'YXZ'; scene.add(rig);
 const shipBank = new THREE.Group(); shipBank.add(OWL.owl); rig.add(shipBank);
 
@@ -5895,6 +5947,7 @@ function frame() {
   sky.position.copy(camera.position); skyMat.uniforms.uMap.value = blend;
   tickBillboards(time, blend, dt);
   tickGoats(dt, time, blend);
+  tickAmbientOwls(dt, time, blend);
   mountains.scale.y = Math.max(0.001, 1 - blend * 1.05); mountains.visible = blend < 0.97;
   const envA = 1 - clamp(blend * 1.15);
   // clouds drift continuously (even when idle) and recycle around the owl along the rail
@@ -6092,6 +6145,8 @@ window.__journey = {
   get step() { return curStep; }, get speed() { return speed; }, get facing() { return facing; },
   get goats() { return goats.map((go) => { const w = V3(); go.g.getWorldPosition(w); const nd = w.clone().project(camera); return { p: w.toArray().map((v) => Math.round(v)), ndc: [+nd.x.toFixed(2), +nd.y.toFixed(2), +nd.z.toFixed(2)], vis: go.peak.visible, wa: +go.wa.toFixed(2) }; }); },
   get cam() { return { fov: camera.fov, aspect: camera.aspect, pos: camera.position.toArray().map((v) => +v.toFixed(1)), vo: camera.view ? { ...camera.view } : null }; },
+  get ambient() { return ambientOwls.map((o) => { const nd = o.owl.position.clone().project(camera); return { on: o.on, mode: o.mode, ndc: [+nd.x.toFixed(2), +nd.y.toFixed(2), +nd.z.toFixed(3)], p: o.owl.position.toArray().map((v) => Math.round(v)) }; }); },
+  spawnAmbient(i) { if (ambientOwls[i]) spawnAmbient(ambientOwls[i]); },
   get pos() { return shipPos.toArray(); }, get flap() { return { amp: +0, phase: wingPhase }; }, get kEff() { return kEff; },
   get mode() { return modeTarget === 1 ? 'map' : 'fp'; }, get modeT() { return modeT; },
   get zoom() { return modeTarget === 1 ? mapZoom : fpZoom; },
