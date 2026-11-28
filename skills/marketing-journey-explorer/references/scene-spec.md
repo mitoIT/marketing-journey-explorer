@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.12.0)
+# Scene spec: clouds, crags and mountain goats (current: v0.13.0)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -51,3 +51,6 @@ Other snowy owls fly through the scene at random (`makeAmbientOwls`, `spawnAmbie
 
 ## Floating perch branches
 `makeBranch(seed)` builds a low-poly floating tree branch: a gnarled 5.4-unit limb (jittered 7-sided cylinder, pale cut ends), four side twigs and needle sprays (fans of 5-sided cones in two greens) at the ends and a tuft near the middle. One sits under the **first** gate and one under the **last** gate (`PERCH_Y` = -0.92 below the gate centre, so the branch fits inside the ring and the perched owl's feet rest on it). Branches bob and sway gently, are hidden in the 2D view, and cost about 40 small meshes each (kept on phones). See `owl-spec.md` for the perched pose.
+
+## Holograms (boards)
+`makeHolo(canvas, theme, pw, ph)` builds every board (information card, journey panel, optional ad): a two-sided `MeshBasicMaterial` face with a transparent poster canvas (`holoFrame` draws a 74%-opaque navy panel, grid, type-coloured header, glowing border and bright corner brackets), an additive scanline overlay (`SCAN_TEX`, scrolled in `tickBillboards`), an additive glow plane, a faint additive light cone widening up from a small emitter (dark-metal disc with a glowing ring) below the panel. Per frame: face opacity 0.82-0.98 with a fast flicker, and a brief glitch (opacity halves, x jitters) about 2.5% of the time; the current step's holograms glow a bit more. `drawInfoBoard` (activity), `drawJourneyBoard` (route strip, description, next steps) and `drawAdPoster` share the look. Shared textures (`GLOW_TEX`, `SCAN_TEX`) are never disposed with a board.

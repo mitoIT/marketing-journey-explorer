@@ -4179,12 +4179,12 @@ const WORKFLOW = {
       fields: [["Reason", "Score was 50 or above"]] }
   },
 
-  // Every ring gets a fixed INFORMATION CARD on its left (the step's `activity`, or its description when there is none) and a fixed
-  // BILLBOARD on its right (an ad). Pin real ads to steps with ads[].step; the other rings get random sample ads for now.
+  // Every ring gets two fixed HOLOGRAMS: an INFORMATION CARD on its left (the step's `activity`, or its description when there is none) and a
+  // JOURNEY HOLOGRAM on its right (where the step sits in the journey, its description and what comes next). Pin ads to steps with ads[].step.
   billboards: {
     enabled: true,
     info: true,          // false = hide the information cards
-    mode: "random",      // "random" = rings without a pinned ad get a random (seeded) ad | "data" = billboards only where an ad is pinned to a step
+    mode: "journey",     // right-hand hologram: "journey" = journey info for the step (an ad where one is pinned) | "random" = random sample ads instead | "data" = only pinned ads
     seed: 11,            // random mode: change for a different assignment
     ads: []              // ads pinned to steps ({ step: "welcome", ... }). Un-pinned ads, or the built-in samples when empty, fill the other rings
   }
@@ -4834,10 +4834,12 @@ function drawAdPoster(ad, tex) {
   const W = 1024, H = 576, K = QT.boardScale || 1, c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K); const g = c.getContext('2d'); g.scale(K, K);
   const th = new THREE.Color(ad.theme || '#4f46e5'), dark = th.clone().multiplyScalar(0.32).getStyle(), mid = th.getStyle();
   const FONT = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif';
-  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, dark); gr.addColorStop(1, mid); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, dark); gr.addColorStop(1, mid); g.globalAlpha = 0.62; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1;          // translucent so it reads as a projection
   g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.arc(W * 0.86, H * 0.9, 300, 0, 7); g.fill();
   g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 3; [150, 220].forEach((r) => { g.beginPath(); g.arc(W * 0.86, H * 0.9, r, 0, 7); g.stroke(); });
-  g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 6; g.strokeRect(10, 10, W - 20, H - 20);
+  { const A = 'rgba(' + [th.r, th.g, th.b].map((v) => Math.round(v * 255)).join(',') + ',0.95)'; g.save(); g.shadowColor = A; g.shadowBlur = 16; g.strokeStyle = A; g.lineWidth = 3; g.strokeRect(6, 6, W - 12, H - 12); g.restore();
+    g.strokeStyle = 'rgba(225,250,255,0.95)'; g.lineWidth = 6; g.lineCap = 'square';
+    [[6, 6, 1, 1], [W - 6, 6, -1, 1], [6, H - 6, 1, -1], [W - 6, H - 6, -1, -1]].forEach(([x, y, sx, sy]) => { g.beginPath(); g.moveTo(x, y + sy * 46); g.lineTo(x, y); g.lineTo(x + sx * 46, y); g.stroke(); }); g.lineCap = 'butt'; }
   g.fillStyle = 'rgba(255,255,255,0.72)'; g.font = '600 22px ' + FONT; g.textBaseline = 'alphabetic'; g.fillText('SPONSORED', 60, 70);
   g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 34px ' + FONT; g.fillText(ad.brand || '', W - 60, 72); g.textAlign = 'left';
   const wrap = (txt, maxW, lines) => { const w = String(txt || '').split(/\s+/), out = []; let cur = ''; w.forEach((x) => { const t = cur ? cur + ' ' + x : x; if (g.measureText(t).width > maxW && cur) { out.push(cur); cur = x; } else cur = t; }); if (cur) out.push(cur); return out.slice(0, lines); };
@@ -4856,9 +4858,7 @@ function drawInfoBoard(n, a, stepNo) {
   const W = 896, H = 560, K = QT.boardScale || 1, c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K); const g = c.getContext('2d'); g.scale(K, K);   // smaller backing canvas on weak devices
   const T = TYPES[n.type] || { name: n.type || 'Step', color: '#6366f1' }, col = new THREE.Color(T.color), colS = col.getStyle(), colD = col.clone().multiplyScalar(0.5).getStyle();
   const SANS = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif', MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#111a30'); bg.addColorStop(1, '#0b1224'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const hd = g.createLinearGradient(0, 0, W, 0); hd.addColorStop(0, colD); hd.addColorStop(1, colS); g.fillStyle = hd; g.fillRect(0, 0, W, 104);
-  g.strokeStyle = colS; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
+  holoFrame(g, W, H, col, 104);
   g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(58, 52, 32, 0, 7); g.fill();
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 34px ' + SANS; g.fillText(String(stepNo), 58, 54);
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -4907,28 +4907,81 @@ function drawInfoBoard(n, a, stepNo) {
   }
   return c;
 }
-function makeBoard(canvas, theme, pw, ph) {                                       // floating sign: framed two-sided panel, glow, hover thrusters
-  const g = new THREE.Group(), th = new THREE.Color(theme);
-  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(QT.aniso || 4, renderer.capabilities.getMaxAnisotropy()); g.userData.tex = tex;
-  const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); front.position.z = 0.1;
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); back.rotation.y = Math.PI; back.position.z = -0.1;   // readable from either side
-  const frameGeo = new THREE.BoxGeometry(pw + 0.45, ph + 0.45, 0.16);
-  const frame = new THREE.Mesh(frameGeo, new THREE.MeshStandardMaterial({ color: '#1b2236', roughness: 0.5, metalness: 0.3, emissive: th, emissiveIntensity: 0.25 }));
-  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(frameGeo), new THREE.LineBasicMaterial({ color: th.clone().lerp(new THREE.Color('#fff'), 0.5) }));
-  g.add(frame, edge, front, back);
-  [-1, 1].forEach((sx) => {
-    const th2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.5, 10), new THREE.MeshStandardMaterial({ color: '#2a3350', roughness: 0.5, metalness: 0.4 }));
-    th2.position.set(sx * pw * 0.32, -ph / 2 - 0.45, 0); g.add(th2);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), new THREE.MeshBasicMaterial({ color: th.clone().lerp(new THREE.Color('#fff'), 0.4), transparent: true, opacity: 0.8 }));
-    flame.rotation.x = Math.PI; flame.position.set(sx * pw * 0.32, -ph / 2 - 1.05, 0); g.add(flame);
+/* ---------- holograms: every board is a translucent projected panel (glowing edge, grid, moving scanlines, flicker, emitter + light cone) ---------- */
+const SCAN_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 8; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(190,240,255,0.6)'; x.fillRect(0, 0, 4, 2);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 26); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+function holoFrame(g, W, H, col, headH) {                                       // shared translucent panel look for the poster canvases
+  const A = (a) => 'rgba(' + [col.r, col.g, col.b].map((v) => Math.round(v * 255)).join(',') + ',' + a + ')';
+  g.fillStyle = 'rgba(5,16,34,0.74)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(130,210,255,0.08)'; g.lineWidth = 1;
+  for (let x = 0; x <= W; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let y = 0; y <= H; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const hd = g.createLinearGradient(0, 0, W, 0); hd.addColorStop(0, A(0.7)); hd.addColorStop(1, A(0.22)); g.fillStyle = hd; g.fillRect(0, 0, W, headH);
+  g.fillStyle = A(0.9); g.fillRect(0, headH - 3, W, 3);
+  g.save(); g.shadowColor = A(1); g.shadowBlur = 16; g.strokeStyle = A(0.95); g.lineWidth = 3; g.strokeRect(6, 6, W - 12, H - 12); g.restore();
+  g.strokeStyle = 'rgba(225,250,255,0.95)'; g.lineWidth = 6; g.lineCap = 'square';                                   // bright corner brackets
+  [[6, 6, 1, 1], [W - 6, 6, -1, 1], [6, H - 6, 1, -1], [W - 6, H - 6, -1, -1]].forEach(([x, y, sx, sy]) => { g.beginPath(); g.moveTo(x, y + sy * 46); g.lineTo(x, y); g.lineTo(x + sx * 46, y); g.stroke(); });
+  g.lineCap = 'butt';
+}
+function drawJourneyBoard(n, a, stepNo) {                                        // journey information for one step: where it sits, what it is, what comes next
+  const W = 896, H = 560, K = QT.boardScale || 1, c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K); const g = c.getContext('2d'); g.scale(K, K);
+  const T = TYPES[n.type] || { name: n.type || 'Step', color: '#6366f1' }, col = new THREE.Color(T.color), colS = col.getStyle();
+  const SANS = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif';
+  holoFrame(g, W, H, col, 104);
+  g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+  let fs = 46; g.font = '800 ' + fs + 'px ' + SANS; const maxT = a && a.status ? 460 : 720; while (g.measureText(n.label).width > maxT && fs > 28) { fs -= 2; g.font = '800 ' + fs + 'px ' + SANS; }
+  g.fillText(n.label, 36, 56); g.fillStyle = 'rgba(255,255,255,0.82)'; g.font = '700 20px ' + SANS; g.fillText('JOURNEY · ' + String(T.name).toUpperCase() + ' · STEP ' + stepNo + ' OF ' + G.tour.length, 36, 86);
+  if (a && a.status) {
+    const tc = TONES[a.tone] || TONES.info; g.font = '800 26px ' + SANS; const tw = g.measureText(a.status).width + 44, x0 = W - 24 - tw;
+    g.fillStyle = 'rgba(8,14,30,0.78)'; g.beginPath(); g.roundRect(x0, 28, tw, 48, 24); g.fill(); g.strokeStyle = tc; g.lineWidth = 3; g.stroke(); g.fillStyle = tc; g.fillText(a.status, x0 + 22, 62);
+  }
+  // route strip: one dot per stop in flight order; flown = filled, here = big glowing, ahead = hollow
+  const N2 = G.tour.length, x0 = 54, x1 = W - 54, ry = 160, dx = (x1 - x0) / Math.max(N2 - 1, 1);
+  g.strokeStyle = 'rgba(160,220,255,0.3)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, ry); g.lineTo(x1, ry); g.stroke();
+  g.strokeStyle = colS; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, ry); g.lineTo(x0 + dx * (stepNo - 1), ry); g.stroke();
+  G.tour.forEach((m, k) => {
+    const mc = new THREE.Color((TYPES[m.type] || {}).color || '#6366f1'), px = x0 + dx * k;
+    if (k === stepNo - 1) { g.save(); g.shadowColor = mc.getStyle(); g.shadowBlur = 20; g.fillStyle = '#fff'; g.beginPath(); g.arc(px, ry, 14, 0, 7); g.fill(); g.restore(); g.strokeStyle = mc.getStyle(); g.lineWidth = 5; g.beginPath(); g.arc(px, ry, 14, 0, 7); g.stroke(); }
+    else if (k < stepNo - 1) { g.fillStyle = mc.getStyle(); g.beginPath(); g.arc(px, ry, 8, 0, 7); g.fill(); }
+    else { g.strokeStyle = mc.getStyle(); g.lineWidth = 3; g.beginPath(); g.arc(px, ry, 7, 0, 7); g.stroke(); }
   });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(pw * 1.7, ph * 1.9), new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: th, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const wrap = (txt, font, maxW, lines) => { g.font = font; const w = String(txt).split(/\s+/), out = []; let cur = ''; w.forEach((x) => { const t = cur ? cur + ' ' + x : x; if (g.measureText(t).width > maxW && cur) { out.push(cur); cur = x; } else cur = t; }); if (cur) out.push(cur); if (out.length > lines) { out.length = lines; out[lines - 1] = out[lines - 1].replace(/.{0,2}$/, '…'); } return out; };
+  g.fillStyle = '#dbe8ff'; wrap(n.description || '', '500 29px ' + SANS, W - 72, 5).forEach((l, j) => g.fillText(l, 36, 232 + j * 40));
+  // what comes next
+  const outs = (n.out || []).slice(0, 3), rowsTop = H - 34 - Math.max(outs.length, 1) * 42;
+  g.fillStyle = 'rgba(143,200,255,0.95)'; g.font = '700 20px ' + SANS; g.fillText(outs.length ? 'NEXT' : 'END OF JOURNEY', 36, rowsTop - 8);
+  g.fillStyle = 'rgba(143,200,255,0.3)'; const capW = g.measureText(outs.length ? 'NEXT' : 'END OF JOURNEY').width; g.fillRect(36 + capW + 14, rowsTop - 14, W - 72 - capW - 14, 2);
+  outs.forEach((e, j) => {
+    const yy = rowsTop + (j + 1) * 42 - 8, tc = new THREE.Color((TYPES[e.b.type] || {}).color || '#6366f1').getStyle();
+    g.fillStyle = tc; g.beginPath(); g.arc(46, yy - 10, 8, 0, 7); g.fill();
+    g.fillStyle = '#f1f5ff'; g.font = '700 30px ' + SANS; const lab = (e.label ? e.label + '  →  ' : '→  ') + e.b.label; g.fillText(lab.length > 40 ? lab.slice(0, 39) + '…' : lab, 68, yy);
+  });
+  return c;
+}
+function makeHolo(canvas, theme, pw, ph) {                                       // the projected panel: two-sided translucent face, scanlines, glow, emitter and light cone
+  const g = new THREE.Group(), th = new THREE.Color(theme), white = new THREE.Color('#ffffff');
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(QT.aniso || 4, renderer.capabilities.getMaxAnisotropy()); g.userData.tex = tex;
+  const face = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false }); g.userData.face = face;
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); front.position.z = 0.02;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); back.rotation.y = Math.PI; back.position.z = -0.02;       // readable from either side
+  const scanMat = new THREE.MeshBasicMaterial({ map: SCAN_TEX, color: th.clone().lerp(white, 0.5), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const scanF = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scanMat); scanF.position.z = 0.04;
+  const scanB = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scanMat); scanB.rotation.y = Math.PI; scanB.position.z = -0.04;
+  g.add(front, back, scanF, scanB);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(pw * 1.55, ph * 1.7), new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: th, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   glow.position.z = -0.3; g.add(glow); g.userData.glow = glow;
+  const yb = -ph / 2 - 2.3;                                                       // emitter below the panel with a faint widening beam
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(pw * 0.3, 2.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: th.clone().lerp(white, 0.3), transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  beam.geometry.rotateX(Math.PI); beam.position.y = yb + 1.15; g.add(beam);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.68, 0.2, 16), new THREE.MeshStandardMaterial({ color: '#33415f', roughness: 0.4, metalness: 0.6, emissive: th, emissiveIntensity: 0.55 })); base.position.y = yb; g.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 6, 24), new THREE.MeshBasicMaterial({ color: th.clone().lerp(white, 0.6), toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = yb + 0.12; g.add(ring);
   return g;
 }
 function makeAdBoard(ad, pw = 9) {
-  const g = makeBoard(drawAdPoster(ad, null), ad.theme || '#4f46e5', pw, pw * 576 / 1024);
+  const g = makeHolo(drawAdPoster(ad, null), ad.theme || '#4f46e5', pw, pw * 576 / 1024);
   if (ad.image) g.userData.tex.image = drawAdPoster(ad, g.userData.tex);          // re-draw so the image can update the texture once loaded
   return g;
 }
@@ -4941,12 +4994,14 @@ function disposeBoard(d) {
   scene.remove(d.g);
   d.g.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
-    (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []).forEach((m) => { if (m.map && m.map !== GLOW_TEX) m.map.dispose(); m.dispose(); });
+    (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []).forEach((m) => { if (m.map && m.map !== GLOW_TEX && m.map !== SCAN_TEX) m.map.dispose(); m.dispose(); });
   });
   d.g = null; d.k = 0;
 }
 function materializeBoard(d) {
-  const g = d.info ? makeBoard(drawInfoBoard(d.n, d.a, d.step + 1), (TYPES[d.n.type] || {}).color || '#6366f1', d.pw, d.pw * 560 / 896) : makeAdBoard(d.ad, d.pw);
+  const tc = (TYPES[d.n && d.n.type] || {}).color || '#6366f1';
+  const g = d.info ? makeHolo(drawInfoBoard(d.n, d.a, d.step + 1), tc, d.pw, d.pw * 560 / 896)
+    : d.journey ? makeHolo(drawJourneyBoard(d.n, d.a, d.step + 1), tc, d.pw, d.pw * 560 / 896) : makeAdBoard(d.ad, d.pw);
   g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; g.visible = false; scene.add(g); d.g = g;
   if (boardPortrait) g.traverse((o) => { if (o.material) { o.renderOrder = 20; o.material.depthTest = false; } });   // phone card: always drawn in front of the rail
 }
@@ -4974,19 +5029,25 @@ function buildBoardLayout() {
     }
     if (boardPortrait) return;
     if (G.nodes.some((m) => m !== n && Math.abs(m.pos.z - n.pos.z) < 4)) return;                      // split decision (two rings side by side): no billboard on this step
-    const ad = pinned.get(n.id) || (BB.mode === 'data' ? null : fill[(k0 + i) % fill.length]);           // billboard: the ad mapped to this step, else a random sample ad
-    if (ad) { const s = spot(n.pos, 1, -4, OFFS); if (s) add({ ad, step: i, x: s.x, z: s.z, y: n.pos.y + 1.8, yaw: -s.sd * 0.22, pw: 6.4 }); }
+    const ad = pinned.get(n.id) || (BB.mode === 'random' ? fill[(k0 + i) % fill.length] : null);           // an ad pinned to this step (or a random sample ad in mode "random")
+    const s = (ad || BB.mode !== 'data') ? spot(n.pos, 1, -4, OFFS) : null;
+    if (s) add(ad ? { ad, step: i, x: s.x, z: s.z, y: n.pos.y + 1.8, yaw: -s.sd * 0.22, pw: 6.4 }
+                  : { journey: true, n, a: act[n.id], step: i, x: s.x, z: s.z, y: n.pos.y + 1.8, yaw: -s.sd * 0.22, pw: 6.4 });   // default: a journey hologram for this step
   });
 }
 buildBoardLayout();
 function tickBillboards(time, blend, dt) {
+  SCAN_TEX.offset.y = (time * 0.12) % 1;                                                // scanlines crawl up every hologram
   const win = boardPortrait ? [1.2, 2] : (QT.boardWin || [4.5, 6.5]); let made = 0;   // portrait phones: only the current step's card
   billboards.forEach((b) => {
     const dist = Math.abs(sEff - b.step);
     if (!b.g) { if (dist < win[0] && made < 1 && blend < 0.4) { materializeBoard(b); made++; } else return; }   // at most one new board per frame
     else if (dist > win[1]) { disposeBoard(b); return; }
     b.g.visible = blend < 0.4 && (!boardPortrait || dist < 0.8);
-    if (b.info) {                                                                       // the card for the step the owl is at brightens a little
+    { const ph = b.ph, glitch = ((time * 0.37 + ph) % 1) < 0.025;                         // holographic flicker with an occasional brief glitch
+      b.g.userData.face.opacity = (0.9 + 0.06 * Math.sin(time * 27 + ph * 5) + 0.02 * Math.sin(time * 61)) * (glitch ? 0.5 : 1);
+      b.g.position.x = b.x + (glitch ? 0.07 * Math.sin(time * 90) : 0); }
+    if (b.info || b.journey) {                                                          // the hologram for the step the owl is at brightens a little
       const on = dist < 0.5 ? 1 : 0; b.k += (on - b.k) * (1 - Math.exp(-dt * 4));
       b.g.scale.setScalar(0.96 + 0.06 * b.k); b.g.userData.glow.material.opacity = 0.28 + 0.3 * b.k;
     }

@@ -30,8 +30,8 @@ const WORKFLOW = {
 ## tour[] (optional)
 Explicit order the owl visits hoops while scrolling. Keep it flowing forward; after finishing a branch lane the owl banks across to the sibling lane at the same depth. Omit for auto order (shorter branches first, merge gates only after all inputs are shown).
 
-## activity (optional): the information card on the left of every ring
-Every ring has a fixed **information card** to its left (first-person view only; the 2D map keeps its own step panel). The lower-third step card is hidden in first-person view. `activity` is keyed by **node id**, so customer data maps straight onto steps. Every field is optional; a step without an entry shows its `description` on the card instead.
+## activity (optional): the information hologram on the left of every ring
+Every ring has a fixed **information hologram** (card) to its left (first-person view only; the 2D map keeps its own step panel). The lower-third step card is hidden in first-person view. `activity` is keyed by **node id**, so customer data maps straight onto steps. Every field is optional; a step without an entry shows its `description` on the card instead.
 ```js
 activity: {
   welcome: {
@@ -57,17 +57,25 @@ Rendering rules: header shows the step number, label, node type and the status c
 
 Layout: cards and billboards are **static**. Each ring has its information card at lateral 8.8 to the left and a billboard at 8.8 to the right (4 units ahead of the gate, 1.8 up, angled slightly inward). **Split decisions:** steps whose ring has a sibling at the same depth (two rings side by side, e.g. the two branches after a decision) get **no billboard**, only their information card. Boards keep clear of rails, gates, crags and each other, so if a side is blocked (e.g. by a neighbouring branch lane) the board moves further out or to the other side. The card for the step the owl is at brightens slightly. Boards are hidden in the 2D map.
 
-## billboards (optional): the billboard on the right of every ring
+## billboards (optional): the journey hologram on the right of every ring
+All boards are **holograms**: a translucent projected panel with a glowing edge and corner brackets, a faint grid, scanlines that crawl up the panel, a slight flicker (with an occasional brief glitch), a soft glow, and a small emitter with a light cone underneath. They are readable from both sides.
+
+The hologram to the **right** of each ring shows **journey information for that step**, built automatically from the graph (no extra data needed):
+- header: step label, node type and "STEP n OF N", plus the activity `status` chip if there is one
+- a route strip with one dot per stop in flight order (flown = filled, here = large and glowing, ahead = hollow, coloured by node type)
+- the step's `description`
+- NEXT: the outgoing edges with their labels (e.g. "Yes → Content Email 2", "No → Resend: New Subject"), or "END OF JOURNEY"
+
 ```js
 billboards: {
-  enabled: true,    // false = no cards or billboards at all
-  info: true,       // false = hide the information cards (activity data stays)
-  mode: "random",   // "random": rings without a pinned ad get a random (seeded) ad | "data": billboards only where an ad is pinned to a step
+  enabled: true,    // false = no holograms at all
+  info: true,       // false = hide the information holograms on the left (activity data stays)
+  mode: "journey",  // right-hand hologram: "journey" = journey info (an ad where one is pinned) | "random" = random sample ads instead | "data" = only pinned ads, nothing elsewhere
   seed: 11,         // random mode: change for a different assignment
-  ads: []           // ads pinned to steps. Un-pinned ads (or the built-in samples when empty) fill the other rings
+  ads: []           // optional ads. { step: "welcome", ... } pins an ad (same hologram style) to that ring's right side; un-pinned ads / the built-in samples feed "random" mode
 }
 ```
-**ads[]** entries: `step` (node id: pin to that ring's right side; omit to put the ad in the random pool), `brand`, `headline`, `body`, `cta`, `audience`, `theme` (hex), `image` (URL; needs CORS or a data: URL). Mapping customer data later: one entry per (offer, step), with `mode: "data"` to show billboards only where you pinned one.
+**ads[]** entries: `step` (node id), `brand`, `headline`, `body`, `cta`, `audience`, `theme` (hex), `image` (URL; needs CORS or a data: URL). Split-decision steps (two rings side by side) get no right-hand hologram. In portrait on phones only the current step's information hologram is shown, below the ring.
 
 ## TYPES
 ```js
