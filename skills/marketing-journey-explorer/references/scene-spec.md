@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.11.0)
+# Scene spec: clouds, crags and mountain goats (current: v0.12.0)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -48,3 +48,6 @@ Other snowy owls fly through the scene at random (`makeAmbientOwls`, `spawnAmbie
 **Verifying without a phone:** Playwright with the `iPhone 14` / `iPhone 14 landscape` device descriptors on Chromium, dispatching DOM `TouchEvent`s for swipes (CDP `synthesizeScrollGesture` does not emit them); `window.__journey.gpu` reports draw calls, triangles, textures and geometries. Real-device testing on iOS Safari is still needed (WebKit was not available in the build environment).
 
 **Ideas taken from the three.js manual** (threejs.org/manual, fetched while writing this): fewer meshes/nodes cut draw-call overhead (optimize-lots-of-objects); dispose geometries, materials and textures yourself (how-to-dispose-of-objects, cleanup); do not blindly use `devicePixelRatio` (responsive); avoid rendering more often than needed (rendering-on-demand, hence the 30 fps cap); keep the viewport meta tag correct for mobile (faq).
+
+## Floating perch branches
+`makeBranch(seed)` builds a low-poly floating tree branch: a gnarled 5.4-unit limb (jittered 7-sided cylinder, pale cut ends), four side twigs and needle sprays (fans of 5-sided cones in two greens) at the ends and a tuft near the middle. One sits under the **first** gate and one under the **last** gate (`PERCH_Y` = -0.92 below the gate centre, so the branch fits inside the ring and the perched owl's feet rest on it). Branches bob and sway gently, are hidden in the 2D view, and cost about 40 small meshes each (kept on phones). See `owl-spec.md` for the perched pose.

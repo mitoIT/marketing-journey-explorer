@@ -5163,7 +5163,8 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
       const f = feather(len, 0.25, layer ? FM.spot : FM.band, 0.1);
       f.position.set(0, 0.006 + layer * 0.014, z0); f.rotation.y = -(q - 3) * 0.075 + (layer ? 0.03 : 0); f.rotation.z = (layer ? 0.04 : 0); tip.add(f);
     }
-    wings.push({ root, mid, tip });
+    shoulder.rotation.order = 'YXZ';                          // fold = roll about the span, then sweep back (see the perch pose)
+    wings.push({ root, mid, tip, shoulder, sd });
   });
 
   /* ---- fan tail: 9 barred feathers, slightly layered ---- */
@@ -5185,7 +5186,7 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
     }
     feet.push(hip);
   });
-  owl.scale.setScalar(1.1);
+  owl.scale.setScalar(0.55);                                 // half the original size
   return { owl, wings, head, tail, feet };
 }
 const OWL = makeOwl(!!QT.owlLite);
@@ -5200,6 +5201,51 @@ setTimeout(function makeAmbientOwls() {   // built shortly after the first frame
     ambientOwls.push({ ...o, on: false, wait: 3 + i * 3.5 + Math.random() * 4, v: V3(), life: 0, ph: Math.random() * 6.28, freq: 1.5 + Math.random() * 0.6, weave: Math.random() * 6.28, sc: 0.8 + Math.random() * 0.3 });
   }
 }, 700);
+/* ---------- floating tree branches: the owl perches on one at the very start and again at the very end of the journey ---------- */
+const PERCH_Y = -0.92;                                    // branch height relative to the gate centre (the perched owl's feet rest on it)
+function makeBranch(seed) {
+  const r = rng(seed), g = new THREE.Group();
+  const M = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
+  const bark = M('#5a4332'), barkL = M('#8f6f50'), pine = M('#2e6849'), pineL = M('#4d8d5e');
+  const limb = (len, r0, r1, mat, wob) => {               // gnarled low-poly limb along +x
+    const geo = new THREE.CylinderGeometry(r1, r0, len, 7, 6); geo.rotateZ(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); pos.setXYZ(i, x, y + Math.sin(x * 1.3 + seed) * wob + (r() - 0.5) * r0 * 0.28, z + (r() - 0.5) * r0 * 0.28); }
+    geo.computeVertexNormals(); return new THREE.Mesh(geo, mat);
+  };
+  const spray = (n, len, rad, mat) => {                   // a fan of needles pointing along +x
+    const s = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(rad, len * (0.75 + r() * 0.4), 5), i % 2 ? mat : pineL);
+      c.geometry.rotateZ(-Math.PI / 2); c.geometry.translate(len * 0.4, 0, 0);
+      const a = (i / n) * 6.283 + r() * 0.5; c.rotation.x = a; c.rotation.z = (r() - 0.5) * 0.7 + 0.15 * Math.sin(a); s.add(c);
+    }
+    return s;
+  };
+  const main = limb(5.4, 0.3, 0.2, bark, 0.12); g.add(main);
+  [-1, 1].forEach((sx) => {                                // pale cut ends + needle sprays
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(sx > 0 ? 0.2 : 0.3, 7), barkL); cap.rotation.y = sx * Math.PI / 2; cap.position.x = sx * 2.7; g.add(cap);
+    const sp = spray(7, 1.5, 0.17, pine); sp.position.set(sx * 2.6, 0.05, 0); if (sx < 0) sp.rotation.y = Math.PI; sp.rotation.z = 0.25; g.add(sp);
+  });
+  [[-1.5, 0.9, 0.5], [-0.3, -0.7, -0.45], [1.2, 0.8, 0.6], [2.0, -0.75, -0.3]].forEach(([x, ry, rz], i) => {   // side twigs with their own sprays
+    const t = limb(1.5, 0.1, 0.045, bark, 0.04); t.position.x = 0.75; const pivot = new THREE.Group(); pivot.position.set(x, 0.12, 0); pivot.rotation.set(0, ry, Math.abs(rz) * (i % 2 ? 0.8 : 1)); pivot.add(t);
+    const sp = spray(6, 1.05, 0.14, pine); sp.position.x = 1.5; pivot.add(sp); g.add(pivot);
+  });
+  const cluster = spray(9, 1.2, 0.16, pine); cluster.position.set(0.6, 0.18, 0); cluster.rotation.z = 1.2; g.add(cluster);   // a bushy tuft growing up near the middle
+  return g;
+}
+const perchBranches = [];
+[G.tour[0], G.tour[G.tour.length - 1]].forEach((n, i) => {
+  const g = makeBranch(31 + i * 11); g.position.set(n.pos.x, n.pos.y + PERCH_Y, n.pos.z); g.rotation.y = i ? -0.12 : 0.12; scene.add(g);
+  perchBranches.push({ g, y: g.position.y, ph: i * 2.1 });
+});
+function tickPerch(time, blend) {
+  perchBranches.forEach((b) => {
+    b.g.visible = blend < 0.5;
+    b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.09; b.g.rotation.z = Math.sin(time * 0.5 + b.ph) * 0.012;   // gentle float
+  });
+}
+
 const _aF = V3(), _aR = V3();
 function spawnAmbient(a) {
   _aF.set(fwd.x, 0, fwd.z); if (_aF.lengthSq() < 1e-4) _aF.set(0, 0, -1); _aF.normalize();       // the way the camera is looking (follows reversals)
@@ -5215,7 +5261,7 @@ function spawnAmbient(a) {
   const startLat = a.mode === 'cross' ? side * 36 : lat;
   a.owl.position.set(shipPos.x + _aF.x * ahead + _aR.x * startLat, shipPos.y + y, shipPos.z + _aF.z * ahead + _aR.z * startLat);
   a.v.set(_aF.x * vAhead + _aR.x * vSide, (Math.random() - 0.5) * 0.8, _aF.z * vAhead + _aR.z * vSide);
-  a.life = 0; a.on = true; a.owl.visible = true; a.fx = _aF.clone(); a.fr = _aR.clone(); a.o0 = shipPos.clone(); a.owl.scale.setScalar(a.sc * 1.1);
+  a.life = 0; a.on = true; a.owl.visible = true; a.fx = _aF.clone(); a.fr = _aR.clone(); a.o0 = shipPos.clone(); a.owl.scale.setScalar(a.sc * 0.55);
 }
 function tickAmbientOwls(dt, time, blend) {
   const hide = blend > 0.4;
@@ -5731,7 +5777,7 @@ function setPanel(i) {
 /* ---------- main loop ---------- */
 let sSmooth = 0, sEff = 0, sPrev = 0, firstFrame = true, mx = 0, my = 0, smx = 0, smy = 0;
 let camYaw = 0, camPitch = 0; const hvC = V3();   // chase-camera heading (follows camHeading, not the owl's own facing)
-let facing = -1, yaw = 0, pitch = 0, roll = 0, speed = 0, prevX = 0, camReady = false, prevYaw = 0, prevSpeed = 0, accelS = 0, wingPhase = 0, hovS = 0, rollP = 1, rollDir = 1, rollCD = 0;
+let facing = -1, yaw = 0, pitch = 0, roll = 0, speed = 0, prevX = 0, camReady = false, prevYaw = 0, prevSpeed = 0, accelS = 0, wingPhase = 0, hovS = 0, perch = 0, rollP = 1, rollDir = 1, rollCD = 0;
 const ROLL_SECS = 0.9; // length of the turn-around wing-beat burst (the turn itself is a plain yaw pivot)
 addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
 const clock = new THREE.Clock(); let time = 0;
@@ -5908,7 +5954,9 @@ function frame() {
   const bankWant = clamp(-latV * 0.07 - yawRate * 0.32, -0.95, 0.95);
   roll += (bankWant - roll) * (1 - Math.exp(-dt * 5));
   shipBank.rotation.z = roll * (reduceMotion ? 0.4 : 1);            // bank into turns
-  shipBank.rotation.x = 0.85 * hovS - 0.26 * (1 - hovS);         // hover: tilted well back, flaring to land; moving: leaning forward
+  // perched on the floating branch at the very start and end of the journey (wings folded, upright, feet gripping)
+  perch += (((!flying && !isMap() && (sEff < 0.1 || sEff > N - 1.1)) ? 1 : 0) - perch) * (1 - Math.exp(-dt * 2.6));
+  shipBank.rotation.x = (0.85 * hovS - 0.26 * (1 - hovS)) * (1 - perch) + 1.0 * perch;   // hover: tilted back; moving: leaning forward; perched: upright
   // wing cycle: gentle idle flap → glide when cruising → strong flaps when scrolling fast / accelerating
   const accel = (speed - prevSpeed) / Math.max(dt, 1e-3); prevSpeed = speed; accelS += (accel - accelS) * (1 - Math.exp(-dt * 6));
   const idle = 1 - ss(2, 10, speed);
@@ -5918,24 +5966,26 @@ function frame() {
   hovS += (idle - hovS) * (1 - Math.exp(-dt * 3.5));            // eased hover blend (1 = standing still)
   let amp = 0.62 * hovS + 0.28 * (1 - hovS) + 0.6 * hard, freq = 1.7 * hovS + 1.5 * (1 - hovS) + 1.8 * hard;
   if (reduceMotion) { amp *= 0.3; freq *= 0.5; }
-  amp *= 1 - 0.55 * modeT;
+  amp *= (1 - 0.55 * modeT) * (1 - perch);
   wingPhase += dt * freq * Math.PI * 2;
-  const sweep = 0.06 + 0.3 * hard - 0.05 * hovS, dih = 0.2 + 0.62 * hovS * (1 - hard); // hover: wings held high in a V, beating down
+  const sweep = (0.06 + 0.3 * hard - 0.05 * hovS) * (1 - perch), dih = (0.2 + 0.62 * hovS * (1 - hard)) * (1 - perch); // hover: wings held high in a V, beating down
   OWL.wings.forEach((w) => {
     w.root.rotation.set(0, -sweep, dih + amp * Math.sin(wingPhase));
     w.mid.rotation.z = amp * 0.75 * Math.sin(wingPhase - 0.75) - 0.04;
     w.tip.rotation.z = amp * 0.7 * Math.sin(wingPhase - 1.5) + 0.1 * hard;
+    w.shoulder.rotation.set(-1.45 * perch, -1.45 * w.sd * perch, 0);                    // perched: wings fold back along the body
+    w.root.scale.set(1 - 0.62 * perch, 1, 1 - 0.4 * perch);
   });
-  OWL.tail.rotation.x = 0.08 * Math.sin(wingPhase - 0.4) - 0.06 * hard + 0.42 * hovS * (1 - hard); // hover: tail fanned and dropped
+  OWL.tail.rotation.x = (0.08 * Math.sin(wingPhase - 0.4) - 0.06 * hard + 0.42 * hovS * (1 - hard)) * (1 - perch) + 0.1 * perch; // hover: tail fanned and dropped
   OWL.tail.scale.x = 1 + 0.4 * hovS * (1 - hard);
-  OWL.feet.forEach((ft, i) => { ft.rotation.x = -2.1 * (1 - hovS) + 0.45 * hovS + 0.05 * hovS * Math.sin(wingPhase + i); ft.rotation.z = (i ? -1 : 1) * 0.12 * hovS; }); // hover: claws hanging down; moving: legs swept back, claws up
-  OWL.head.rotation.x = -0.26 - 0.4 * hovS;                      // head tilted down (stays level-ish when the body flares back)
-  OWL.head.rotation.y = reduceMotion ? 0 : Math.sin(time * 0.9) * 0.18;
+  OWL.feet.forEach((ft, i) => { ft.rotation.x = (-2.1 * (1 - hovS) + 0.45 * hovS + 0.05 * hovS * Math.sin(wingPhase + i)) * (1 - perch) - 1.0 * perch; ft.rotation.z = (i ? -1 : 1) * 0.12 * hovS * (1 - perch); }); // hover: claws hanging down; moving: legs swept back, claws up
+  OWL.head.rotation.x = (-0.26 - 0.4 * hovS) * (1 - perch) - 0.1 * perch;   // head tilted down (stays level-ish when the body flares back)
+  OWL.head.rotation.y = reduceMotion ? 0 : Math.sin(time * 0.9) * 0.18 * (1 - perch) + Math.sin(time * 0.35) * 0.65 * perch;   // perched: slow look-around
   OWL.head.rotation.z = reduceMotion ? 0 : Math.sin(time * 0.7) * 0.07;
-  shipBank.position.y = reduceMotion ? 0 : Math.sin(wingPhase) * 0.05 * (0.4 + amp);
+  shipBank.position.y = reduceMotion ? 0 : Math.sin(wingPhase) * 0.05 * (0.4 + amp) * (1 - perch) + Math.sin(time * 0.8) * 0.09 * perch;   // perched: floats with the branch
   if (waitCD.phase === 'run' && waitCD.id) shipBank.position.y -= 0.42 * (1 - modeT);
   kEff = 1 + (clamp(Math.pow(1 / mapZoom, 0.55), 1, 1.75) - 1) * modeT;
-  OWL.owl.scale.setScalar(1.1 * (1 + 0.2 * modeT) * kEff);
+  OWL.owl.scale.setScalar(0.55 * (1 + 0.2 * modeT) * kEff);
 
   // first-person chase pose
   // camera chases along camHeading (behind the owl when it flies away); when camHeading flips it swings smoothly round
@@ -5994,6 +6044,7 @@ function frame() {
   tickBillboards(time, blend, dt);
   tickGoats(dt, time, blend);
   tickAmbientOwls(dt, time, blend);
+  tickPerch(time, blend);
   mountains.scale.y = Math.max(0.001, 1 - blend * 1.05); mountains.visible = blend < 0.97;
   const envA = 1 - clamp(blend * 1.15);
   // clouds drift continuously (even when idle) and recycle around the owl along the rail
