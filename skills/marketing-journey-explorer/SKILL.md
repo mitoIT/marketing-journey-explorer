@@ -5,7 +5,7 @@ description: Turn a marketing automation, customer journey, lead-nurture flow or
 
 # Marketing Journey Explorer
 
-Produces one self-contained HTML file (three.js is inlined, works offline). Each workflow step is a hoop on a rail across an alpine sky; decisions split the rail into left/right lanes. The owl hovers facing the camera. Each scroll gesture flies it to the neighbouring step: forward = it turns away and flies on (camera stays); backward = it dives toward the screen and the camera swings round to chase it. When the owl is still it hovers and flaps. Optional billboard ads float beside the route (random sample ads by default, or mapped to steps from customer data). A "2D side view" shows the same journey as a flowchart.
+Produces one self-contained HTML file (three.js is inlined, works offline). Each workflow step is a hoop on a rail across an alpine sky; decisions split the rail into left/right lanes. The owl hovers facing the camera. Each scroll gesture flies it to the neighbouring step: forward = it turns away and flies on (camera stays); backward = it dives toward the screen and the camera swings round to chase it. When the owl is still it hovers and flaps. Billowy clouds and climbing mountain goats decorate the sky and crags. Optional billboard ads float beside the route (random sample ads by default, or mapped to steps from customer data). A "2D side view" shows the same journey as a flowchart.
 
 ## Approach: template + data
 `assets/journey-template.html` is a finished app. **Never regenerate or hand-edit the engine** (the inlined three.js bundle and the code below the `2) ENGINE` marker). Only replace the `WORKFLOW` object (and optionally `TYPES` / `TUNE`) in the section marked `1) WORKFLOW CONFIG`.
@@ -22,7 +22,7 @@ Produces one self-contained HTML file (three.js is inlined, works offline). Each
 - Aim for 6–20 nodes. Beyond that the rail gets long; consider splitting into several pages.
 - Node types: `trigger`, `action`, `email`, `wait`, `decision`, `outcome`. Add new types in `TYPES` (colour + shape: hexagon, box, envelope, clock, diamond, gem).
 - Decisions need exactly two outgoing edges (first listed = left lane). Merge gates should only appear after all their inputs in `tour`.
-- Owl appearance and animation details live in `references/owl-spec.md`. Change the owl only when the user asks.
+- Owl appearance and animation details live in `references/owl-spec.md`; clouds, crags and the mountain goats are in `references/scene-spec.md`. Change them only when the user asks.
 
 ## Improving this skill
-Make visual or engine changes to `assets/journey-template.html` first. It is also the reference example and is replaced in place on every improvement (git keeps history). In the same commit update `references/owl-spec.md` (and `data-schema.md` if the schema changed) and bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
+Make visual or engine changes to `assets/journey-template.html` first. It is also the reference example and is replaced in place on every improvement (git keeps history). In the same commit update `references/owl-spec.md` / `scene-spec.md` (and `data-schema.md` if the schema changed) and bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.

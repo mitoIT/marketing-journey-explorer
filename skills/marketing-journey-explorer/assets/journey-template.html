@@ -4279,19 +4279,19 @@ function detectStartTier() {
 }
 const QUALITY_TIERS = [
   { pr: () => Math.min(devicePixelRatio || 1, 2), aa: true, fog: 0.0016, tone: true,
-    clouds: { sea: 15, mid: 20, near: 14 }, cloudPuff: 1,
+    clouds: { sea: 15, mid: 20, near: 14, high: 7 }, cloudPuff: 1,
     streaks: 230, motes: 260, feathers: 18, parts: 7,
     skySeg: [32, 20], peakSeg: [9, 6], peakStep: 100, peakFore: true, peakMid: true,
     ring: [14, 72], outer: [8, 96], film: 40, arc: [6, 28],
     tube: [96, 8], cone: 14, clock: 40, particleSeg: [10, 10], rounded: 4 },
   { pr: () => Math.min(devicePixelRatio || 1, 1.5), aa: false, fog: 0.0012, tone: true,
-    clouds: { sea: 8, mid: 10, near: 6 }, cloudPuff: 0.6,
+    clouds: { sea: 8, mid: 10, near: 6, high: 4 }, cloudPuff: 0.6,
     streaks: 80, motes: 90, feathers: 7, parts: 4,
     skySeg: [20, 12], peakSeg: [7, 4], peakStep: 140, peakFore: true, peakMid: true,
     ring: [10, 40], outer: [6, 48], film: 24, arc: [5, 16],
     tube: [48, 6], cone: 8, clock: 20, particleSeg: [6, 6], rounded: 2 },
   { pr: () => Math.min(devicePixelRatio || 1, 1.15), aa: false, fog: 0, tone: false,
-    clouds: { sea: 5, mid: 6, near: 3 }, cloudPuff: 0.5,
+    clouds: { sea: 5, mid: 6, near: 3, high: 0 }, cloudPuff: 0.5,
     streaks: 36, motes: 40, feathers: 3, parts: 3,
     skySeg: [16, 10], peakSeg: [6, 3], peakStep: 180, peakFore: false, peakMid: true,
     ring: [8, 28], outer: [5, 32], film: 16, arc: [4, 12],
@@ -4396,10 +4396,11 @@ function makePeak(radius, height, seed, snow) {
   return g;
 }
 const mountains = new THREE.Group(); mountains.position.y = -62; scene.add(mountains);
+const peakList = [];                       // rocky crags the goats climb
 const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 });
 {
   const r = rng(11); let seed = 3;
-  const add = (x, z, rad, h, snow, opt) => { const m = new THREE.Mesh(makePeak(rad, h, seed++, snow), peakMat); m.position.set(x, 0, z); m.rotation.y = r() * 6.28; if (opt) m.userData.opt = opt; mountains.add(m); };
+  const add = (x, z, rad, h, snow, opt) => { const m = new THREE.Mesh(makePeak(rad, h, seed++, snow), peakMat); m.position.set(x, 0, z); m.rotation.y = r() * 6.28; if (opt) m.userData.opt = opt; mountains.add(m); return m; };
   add(30, zFar - 400, 230, 320, 0.50);                       // THE peak, dead ahead at the end of the journey
   add(-170, zFar - 270, 140, 190, 0.52); add(190, zFar - 210, 120, 160, 0.55);
   add(-40, zNear + 340, 180, 230, 0.5); add(130, zNear + 270, 120, 160, 0.55); add(-190, zNear + 230, 120, 150, 0.55); // behind (for reverse flight)
@@ -4410,37 +4411,70 @@ const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading
       if (QT.peakFore && r() < 0.8) add(sd * (62 + r() * 24), z + r() * 80, 26 + r() * 12, 30 + r() * 22, 0.78, 'fore');  // foreground ridge (parallax)
     });
   }
+  // rocky crags close to the route (little snow, steep) where the mountain goats climb
+  let side = 1;
+  for (let z = zFar - 150; z < zNear + 150; z += 85 + r() * 40) {
+    side = -side; const rad = 21 + r() * 8, h = 56 + r() * 22;
+    const m = add(side * (38 + r() * 12), z, rad, h, 0.93, 'fore'); peakList.push({ m, rad, h, crag: true });
+  }
 }
 
 /* ---------- volumetric-looking clouds: soft puff clusters drifting with the wind ---------- */
-function cloudTexture(seed) {
-  const r = rng(seed), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  for (let i = 0; i < 16; i++) {
-    const a = r() * 6.283, d = Math.pow(r(), 0.7) * 68, cx = 128 + Math.cos(a) * d * 1.15, cy = 132 + Math.sin(a) * d * 0.62 - 6, rad = 34 + r() * 38;
-    const g = x.createRadialGradient(cx, cy - rad * 0.2, 0, cx, cy, rad);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.55, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+function cloudTexture(seed, style) {
+  const r = rng(seed), S = 384, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  const blob = (cx, cy, rad, a) => {                  // one lit puff: warm sun-side highlight (upper left), cool blue-grey core shadow
+    const g = x.createRadialGradient(cx - rad * 0.3, cy - rad * 0.36, rad * 0.04, cx, cy, rad);
+    g.addColorStop(0, 'rgba(255,252,243,' + a + ')'); g.addColorStop(0.42, 'rgba(247,248,255,' + a * 0.85 + ')'); g.addColorStop(0.78, 'rgba(204,217,240,' + a * 0.5 + ')'); g.addColorStop(1, 'rgba(192,208,238,0)');
     x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, 6.283); x.fill();
+  };
+  if (style === 'wisp') {                             // high cirrus: long soft streaks
+    try { x.filter = 'blur(2.5px)'; } catch (e) {}
+    x.lineCap = 'round';
+    for (let k = 0; k < 16; k++) {
+      const y0 = 110 + r() * 170, x0 = 24 + r() * 70, x1 = S - 24 - r() * 70, bend = (r() - 0.5) * 70;
+      x.strokeStyle = 'rgba(255,' + (250 + (r() * 5 | 0)) + ',244,' + (0.22 + r() * 0.35) + ')'; x.lineWidth = 2 + r() * 9;
+      x.beginPath(); x.moveTo(x0, y0); x.bezierCurveTo(x0 + (x1 - x0) * 0.33, y0 + bend, x0 + (x1 - x0) * 0.66, y0 - bend * 0.6, x1, y0 + (r() - 0.5) * 30); x.stroke();
+    }
+    try { x.filter = 'none'; } catch (e) {}
+  } else {                                            // cumulus: flat-ish base, billowing towers, cauliflower edge bumps
+    const lobes = [];
+    for (let i = 0; i < 7; i++) lobes.push([64 + i * 42 + (r() - 0.5) * 16, 252 + (r() - 0.5) * 12, 40 + r() * 14, 0.95]);                 // base row
+    for (let i = 0; i < 5; i++) lobes.push([96 + i * 52 + (r() - 0.5) * 22, 196 + (r() - 0.5) * 26, 46 + r() * 20, 0.95]);                 // middle row
+    for (let i = 0; i < 3; i++) lobes.push([130 + i * 62 + (r() - 0.5) * 26, 142 + (r() - 0.5) * 30, 42 + r() * 18, 0.95]);               // tower
+    lobes.push([192 + (r() - 0.5) * 40, 112 + r() * 20, 54 + r() * 14, 0.95]);
+    lobes.forEach((b) => blob(b[0], b[1], b[2], b[3]));
+    for (let i = 0; i < 46; i++) {                                                                                                          // small bumps along the silhouette
+      const a = r() * 6.283, d = 0.78 + r() * 0.3, cx = 192 + Math.cos(a) * 118 * d, cy = 190 + Math.sin(a) * 74 * d - 10;
+      if (cy > 262) continue; blob(cx, cy, 11 + r() * 17, 0.8);
+    }
+    for (let i = 0; i < 12; i++) blob(110 + r() * 170, 120 + r() * 120, 10 + r() * 14, 0.5);                                                // inner highlights = billow detail
+    x.globalCompositeOperation = 'source-atop';       // shaded underside → volume
+    const sh = x.createLinearGradient(0, 120, 0, 276); sh.addColorStop(0, 'rgba(150,170,205,0)'); sh.addColorStop(0.7, 'rgba(126,146,196,0.38)'); sh.addColorStop(1, 'rgba(104,126,184,0.62)');
+    x.fillStyle = sh; x.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = 'destination-out';   // soften the flat bottom
+    const fl = x.createLinearGradient(0, 252, 0, 296); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(1, 'rgba(0,0,0,0.9)'); x.fillStyle = fl; x.fillRect(0, 250, S, S);
   }
-  x.globalCompositeOperation = 'source-atop';       // soft shaded underside → volume
-  const sh = x.createLinearGradient(0, 80, 0, 220); sh.addColorStop(0, 'rgba(150,170,205,0)'); sh.addColorStop(1, 'rgba(120,140,190,0.55)');
-  x.fillStyle = sh; x.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  x.globalCompositeOperation = 'destination-in';      // fade the sprite edge to nothing (no square edges)
+  const m = x.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S / 2); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = m; x.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const CLOUD_TEX = [cloudTexture(5), cloudTexture(9), cloudTexture(21)];
+const CLOUD_TEX = { cu: [cloudTexture(5, 'cu'), cloudTexture(9, 'cu'), cloudTexture(21, 'cu'), cloudTexture(33, 'cu')], wisp: [cloudTexture(41, 'wisp'), cloudTexture(57, 'wisp')] };
 const CLOUD_KINDS = {
-  sea:  { n: QT.clouds.sea, y: [-52, -34], x: [0, 240],  size: [70, 120], puffs: Math.max(3, Math.round(6 * QT.cloudPuff)), vz: [1.2, 2.4], op: 0.95 },  // cloud sea below the flight path
-  mid:  { n: QT.clouds.mid, y: [-22, 46],  x: [30, 200], size: [30, 62],  puffs: Math.max(3, Math.round(5 * QT.cloudPuff)), vz: [2.5, 5.0], op: 0.9 },
-  near: { n: QT.clouds.near, y: [-14, 14],  x: [15, 38],  size: [9, 20],   puffs: Math.max(2, Math.round(4 * QT.cloudPuff)), vz: [4.0, 7.0], op: 0.62 }  // rush past the camera
+  sea:  { n: QT.clouds.sea, y: [-52, -34], x: [0, 240],  size: [70, 120], puffs: Math.max(3, Math.round(7 * QT.cloudPuff)), vz: [1.2, 2.4], op: 0.95, tex: 'cu' },  // cloud sea below the flight path
+  mid:  { n: QT.clouds.mid, y: [-22, 46],  x: [30, 200], size: [30, 62],  puffs: Math.max(3, Math.round(6 * QT.cloudPuff)), vz: [2.5, 5.0], op: 0.9, tex: 'cu' },
+  near: { n: QT.clouds.near, y: [-14, 14],  x: [15, 38],  size: [9, 20],   puffs: Math.max(2, Math.round(5 * QT.cloudPuff)), vz: [4.0, 7.0], op: 0.62, tex: 'cu' },  // rush past the camera
+  high: { n: QT.clouds.high, y: [62, 120],  x: [0, 260],  size: [90, 160], puffs: 3, vz: [0.6, 1.3], op: 0.5, tex: 'wisp', flat: 0.34 }                                    // wispy cirrus streaks high up
 };
 const clouds = []; const cr = rng(77);
 Object.entries(CLOUD_KINDS).forEach(([kind, K]) => {
   for (let i = 0; i < K.n; i++) {
-    const g = new THREE.Group(), size = K.size[0] + cr() * (K.size[1] - K.size[0]), sprites = [];
+    const g = new THREE.Group(), size = K.size[0] + cr() * (K.size[1] - K.size[0]), sprites = [], texs = CLOUD_TEX[K.tex];
     for (let j = 0; j < K.puffs; j++) {
-      const oy = (cr() - 0.25) * size * 0.34, low = oy < 0;
-      const m = new THREE.SpriteMaterial({ map: CLOUD_TEX[(i + j) % 3], color: low ? '#cdd8ee' : '#fff4e4', transparent: true, opacity: 0, depthWrite: false, rotation: (cr() - 0.5) * 0.5 });
+      const oy = (cr() - 0.25) * size * 0.34, low = oy < 0, shade = 0.94 + cr() * 0.06;
+      const m = new THREE.SpriteMaterial({ map: texs[(i + j) % texs.length], color: new THREE.Color(low ? '#cdd8ee' : '#fff4e4').multiplyScalar(shade), transparent: true, opacity: 0, depthWrite: false, rotation: (cr() - 0.5) * (K.tex === 'wisp' ? 0.25 : 0.5) });
       const sp = new THREE.Sprite(m); sp.position.set((cr() - 0.5) * size * 1.5, oy, (cr() - 0.5) * size * 0.4);
-      sp.scale.setScalar(size * (0.75 + cr() * 0.55)); sp.scale.y *= 0.72; g.add(sp); sprites.push(sp);
+      sp.scale.setScalar(size * (0.75 + cr() * 0.55)); sp.scale.y *= K.flat || 0.72; g.add(sp); sprites.push(sp);
     }
     const o = { g, kind, K, sprites, vx: (cr() - 0.5) * 1.6, vz: K.vz[0] + cr() * (K.vz[1] - K.vz[0]), size };
     placeCloud(o, true); scene.add(g); clouds.push(o);
@@ -4451,6 +4485,99 @@ function placeCloud(o, any) {
   o.g.position.x = (K.x[0] + cr() * (K.x[1] - K.x[0])) * (K.x[0] === 0 ? (cr() < 0.5 ? -1 : 1) : sd);
   o.g.position.y = K.y[0] + cr() * (K.y[1] - K.y[0]);
   if (any) o.g.position.z = zFar - 120 + cr() * (zNear - zFar + 260) - 125; // spread across the whole rail window
+}
+
+/* ---------- mountain goats: low-poly goats that climb the rocky crags beside the route ---------- */
+const goatMats = {
+  coat: new THREE.MeshStandardMaterial({ color: '#e3d9c4', roughness: 0.95, flatShading: true, emissive: '#fff1d6', emissiveIntensity: 0.05, fog: false }),
+  leg: new THREE.MeshStandardMaterial({ color: '#a89b84', roughness: 0.95, flatShading: true, fog: false }),   // fog off so the goats stay readable against hazy rock
+  dark: new THREE.MeshStandardMaterial({ color: '#241e1a', roughness: 0.7, flatShading: true, fog: false }),
+  nose: new THREE.MeshStandardMaterial({ color: '#4a3f38', roughness: 0.8, flatShading: true, fog: false }),
+};
+function makeGoat() {                                  // faces +z, feet on y = 0
+  const g = new THREE.Group(), M = goatMats, ell = (rx, ry, rz, mat) => { const geo = new THREE.IcosahedronGeometry(1, 1); geo.scale(rx, ry, rz); return new THREE.Mesh(geo, mat); };
+  const body = new THREE.Group(); body.position.y = 0.68; g.add(body);
+  body.add(ell(0.2, 0.21, 0.52, M.coat));
+  const rump = ell(0.19, 0.19, 0.22, M.coat); rump.position.set(0, 0.02, -0.3); body.add(rump);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.4, 6), M.coat); neck.position.set(0, 0.2, 0.43); neck.rotation.x = 0.98; body.add(neck);
+  const head = new THREE.Group(); head.position.set(0, 0.34, 0.62); body.add(head);
+  head.add(ell(0.12, 0.14, 0.2, M.coat));
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.07), M.nose); nose.position.set(0, -0.03, 0.2); head.add(nose);
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 5), M.coat); beard.rotation.x = Math.PI; beard.position.set(0, -0.17, 0.1); head.add(beard);
+  [-1, 1].forEach((sx) => {
+    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.026, 5, 8, Math.PI * 0.9), M.dark);   // swept-back horns
+    horn.rotation.set(0, -Math.PI / 2, sx * 0.16); horn.position.set(sx * 0.07, 0.1, -0.1); head.add(horn);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.15, 4), M.coat); ear.rotation.z = -sx * 1.3; ear.position.set(sx * 0.15, 0.06, -0.05); head.add(ear);
+  });
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 4), M.coat); tail.rotation.x = -1.0; tail.position.set(0, 0.16, -0.5); body.add(tail);
+  const legs = [];
+  [[-1, 1, 0], [1, 1, Math.PI], [-1, -1, Math.PI], [1, -1, 0]].forEach(([sx, fz, off]) => {   // diagonal pairs move together
+    const up = new THREE.Group(); up.position.set(sx * 0.15, 0.58, fz * 0.3); g.add(up);
+    const u = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.055, 0.3, 5), M.leg); u.position.y = -0.15; up.add(u);
+    const knee = new THREE.Group(); knee.position.y = -0.3; up.add(knee);
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.28, 5), M.leg); l.position.y = -0.14; knee.add(l);
+    const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.05, 0.1), M.dark); hoof.position.set(0, -0.29, 0.015); knee.add(hoof);
+    legs.push({ up, knee, off });
+  });
+  return { g, body, head, legs };
+}
+const goats = [], Y_UP = V3(0, 1, 0);
+(function placeGoats() {
+  const crags = peakList.filter((p) => p.crag); if (!crags.length) return;
+  const gr = rng(131), rc = new THREE.Raycaster(), per = QT.peakFore ? 2 : 1;
+  mountains.updateMatrixWorld(true);
+  crags.forEach((pk) => {
+    for (let k = 0; k < per; k++) {
+      const wx = pk.m.position.x, toRail = Math.atan2(0.8, -Math.sign(wx));          // face the side of the crag that looks at the route/camera
+      const th0 = toRail + pk.m.rotation.y + (gr() - 0.5) * 1.5, th1 = th0 + (gr() - 0.5) * 0.9;
+      const t0 = 0.55 + gr() * 0.12, t1 = Math.min(0.9, t0 + 0.14 + gr() * 0.12), n = 22, P = [], Nn = [], cum = [0];
+      let ok = true;
+      for (let i = 0; i < n && ok; i++) {
+        const u = i / (n - 1), th = th0 + (th1 - th0) * u, t = t0 + (t1 - t0) * u;
+        const o = pk.m.localToWorld(V3(Math.cos(th) * pk.rad * 1.8, t * pk.h, Math.sin(th) * pk.rad * 1.8)), d = V3(-Math.cos(th), 0, -Math.sin(th)).transformDirection(pk.m.matrixWorld);
+        rc.set(o, d); const hit = rc.intersectObject(pk.m, false)[0];
+        if (!hit || hit.face.normal.y < 0.1) { ok = false; break; }
+        P.push(pk.m.worldToLocal(hit.point.clone())); Nn.push(hit.face.normal.clone());
+        if (i) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
+      }
+      if (!ok) continue;
+      const model = makeGoat(), S = 5.8 + gr() * 0.8; model.g.scale.setScalar(S); pk.m.add(model.g);
+      goats.push({ ...model, peak: pk.m, P, N: Nn, cum, total: cum[n - 1], s: gr() * cum[n - 1], dir: gr() < 0.5 ? 1 : -1, wait: gr() * 3, wa: 0, phase: gr() * 6.28, S, ph: gr() * 6.28 });
+    }
+  });
+})();
+const _gp = V3(), _gn = V3(), _ga = V3(), _gb = V3(), _gf = V3(), _gx = V3(), _gm = new THREE.Matrix4();
+function goatAt(go, s, outP, outN) {
+  let i = 0; while (i < go.cum.length - 2 && go.cum[i + 1] < s) i++;
+  const f = clamp((s - go.cum[i]) / Math.max(1e-6, go.cum[i + 1] - go.cum[i]));
+  outP.lerpVectors(go.P[i], go.P[i + 1], f); outN.lerpVectors(go.N[i], go.N[i + 1], f).normalize();
+}
+function tickGoats(dt, time, blend) {
+  if (blend > 0.5) return;
+  goats.forEach((go) => {
+    if (!go.peak.visible) return;
+    const walking = go.wait <= 0, S = go.S;
+    if (walking) {
+      const v = (go.dir > 0 ? 0.5 : 0.75) * S * (reduceMotion ? 0.4 : 1);               // slower up than down
+      go.s += go.dir * v * dt; go.phase += (v * dt / (0.6 * S)) * 6.283;
+      if (go.s >= go.total) { go.s = go.total; go.dir = -1; go.wait = 2.5 + Math.random() * 4; }
+      else if (go.s <= 0) { go.s = 0; go.dir = 1; go.wait = 2.5 + Math.random() * 4; }
+    } else go.wait -= dt;
+    go.wa += ((walking ? 1 : 0) - go.wa) * (1 - Math.exp(-dt * 5));
+    goatAt(go, go.s, _gp, _gn);
+    goatAt(go, clamp(go.s + go.dir * 0.9 * S, 0, go.total), _ga, _gb);
+    _gf.subVectors(_ga, _gp); if (_gf.lengthSq() < 1e-6) _gf.copy(go.lastF || _gx.set(0, 0, 1)); else go.lastF = (go.lastF || V3()).copy(_gf);
+    _gn.multiplyScalar(0.65).addScaledVector(Y_UP, 0.35).normalize();
+    _gf.addScaledVector(_gn, -_gf.dot(_gn)).normalize(); _gx.crossVectors(_gn, _gf).normalize();
+    go.g.position.copy(_gp).addScaledVector(_gn, 0.02 * S); go.g.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gn, _gf));
+    go.legs.forEach((lg) => {                                                           // diagonal gait with a knee lift on each forward swing
+      const sw = Math.sin(go.phase + lg.off);
+      lg.up.rotation.x = -0.55 * go.wa * sw; lg.knee.rotation.x = 0.9 * go.wa * Math.max(0, sw);
+    });
+    go.body.position.y = 0.68 + 0.025 * go.wa * Math.sin(2 * go.phase);
+    go.head.rotation.y = go.wa > 0.5 ? Math.sin(go.phase * 0.5) * 0.12 : Math.sin(time * 0.6 + go.ph) * 0.7;   // look around while resting
+    go.head.rotation.x = go.wa > 0.5 ? 0.1 * Math.sin(go.phase) : 0.25 * Math.max(0, Math.sin(time * 0.9 + go.ph * 2));  // little graze nods
+  });
 }
 
 /* ---------- faint map grid (visible in 2D inspect mode) ---------- */
@@ -4680,7 +4807,8 @@ function makeBillboard(ad) {
   const rr = rng(BB.seed || 11), pool = (BB.ads && BB.ads.length) ? BB.ads : SAMPLE_ADS;
   const railPts = segs.flatMap((s) => s.curve.getPoints(24));
   const free = (x, z, d) => railPts.every((q) => Math.hypot(q.x - x, q.z - z) >= d) && G.nodes.every((n) => Math.hypot(n.pos.x - x, n.pos.z - z) >= d + 1)
-    && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= 15);
+    && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= 15)
+    && peakList.every((c) => Math.hypot(c.m.position.x - x, c.m.position.z - z) >= 16);   // keep signs off the goat crags
   const spot = (P, side0, dz) => { for (const off of [14, 17, 21, 26]) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, 8)) return { x, z, sd }; } return null; };
   const add = (ad, P, side0, dz) => {
     const s = spot(P, side0, dz); if (!s) return;
@@ -5428,7 +5556,7 @@ function applyTier(t) {
   featherLive = Math.min(feathers.length, C.feathers);
   streakGeo.setDrawRange(0, streakLive * 2);
   moteGeo.setDrawRange(0, moteLive);
-  const allow = C.clouds, seen = { sea: 0, mid: 0, near: 0 };
+  const allow = C.clouds, seen = { sea: 0, mid: 0, near: 0, high: 0 };
   clouds.forEach((o) => { seen[o.kind]++; o.on = seen[o.kind] <= allow[o.kind]; if (!o.on) o.g.visible = false; });
   mountains.children.forEach((m) => {
     if (m.userData.opt === 'fore') m.visible = !!C.peakFore;
@@ -5657,6 +5785,7 @@ function frame() {
   // environment: sky follows the camera and cross-fades to a pale flat sky in 2D; peaks flatten away
   sky.position.copy(camera.position); skyMat.uniforms.uMap.value = blend;
   tickBillboards(time, blend);
+  tickGoats(dt, time, blend);
   mountains.scale.y = Math.max(0.001, 1 - blend * 1.05); mountains.visible = blend < 0.97;
   const envA = 1 - clamp(blend * 1.15);
   // clouds drift continuously (even when idle) and recycle around the owl along the rail
@@ -5852,6 +5981,8 @@ requestAnimationFrame(loop);
 window.__journey = {
   steps: N, tour: G.tour.map((n) => n.id),
   get step() { return curStep; }, get speed() { return speed; }, get facing() { return facing; },
+  get goats() { return goats.map((go) => { const w = V3(); go.g.getWorldPosition(w); const nd = w.clone().project(camera); return { p: w.toArray().map((v) => Math.round(v)), ndc: [+nd.x.toFixed(2), +nd.y.toFixed(2), +nd.z.toFixed(2)], vis: go.peak.visible, wa: +go.wa.toFixed(2) }; }); },
+  get cam() { return { fov: camera.fov, aspect: camera.aspect, pos: camera.position.toArray().map((v) => +v.toFixed(1)), vo: camera.view ? { ...camera.view } : null }; },
   get pos() { return shipPos.toArray(); }, get flap() { return { amp: +0, phase: wingPhase }; }, get kEff() { return kEff; },
   get mode() { return modeTarget === 1 ? 'map' : 'fp'; }, get modeT() { return modeT; },
   get zoom() { return modeTarget === 1 ? mapZoom : fpZoom; },

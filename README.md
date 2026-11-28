@@ -15,7 +15,7 @@ Ask Claude something like: "Turn this onboarding email sequence into an interact
 - `.claude-plugin/` plugin and marketplace manifests
 - `skills/marketing-journey-explorer/SKILL.md` the skill
 - `skills/marketing-journey-explorer/assets/journey-template.html` the app, and also the reference example. It is replaced in place on every improvement.
-- `skills/marketing-journey-explorer/references/` data schema and owl spec
+- `skills/marketing-journey-explorer/references/` data schema, owl spec and scene spec (clouds, crags, goats)
 
 ## Improving this skill
 Change `assets/journey-template.html` first, update `references/owl-spec.md` (and `data-schema.md` if needed) in the same commit, and bump the version in both manifests.
