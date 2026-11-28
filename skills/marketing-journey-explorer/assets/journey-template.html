@@ -54,6 +54,7 @@
   #brand h1{margin:0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:600}
   #brand p{margin:4px 0 0;font-size:20px;font-weight:700;letter-spacing:-.01em}
 
+  body:not(.mode-map) #panel,body:not(.mode-map) #sheet-handle{display:none !important}   /* first-person: step info lives on the floating cards instead */
   #panel{left:26px;bottom:26px;width:min(380px,calc(100vw - 52px));padding:20px 22px 18px;border-radius:18px;
     background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px) saturate(130%);
     box-shadow:0 20px 60px -20px rgba(0,0,0,.7)}
@@ -4062,13 +4063,14 @@ try {
             same depth. Omit it and the order is auto-built (shorter branches first,
             merge gates only after all their inputs have been shown).
 
-   activity    OPTIONAL step data shown on floating INFORMATION BOARDS beside each gate (hidden in the 2D view). Keyed by node id:
+   activity    OPTIONAL per-step data for the INFORMATION CARD fixed to the left of every ring (hidden in the 2D view). Keyed by node id:
      activity: { welcome: { status, tone, fields: [[label, value]], events: [{ label, at, detail? }], payload: { key: value } } }
      status+tone = header chip (good|warn|bad|info); fields = label/value rows (e.g. email Subject); events = timestamped rows
      (Sent / Opened / Clicked, Submitted ...; `at` is an ISO date-time); payload = key/value block (e.g. form submission data).
-     The board for the step the owl is at swells and glows. A board shows about 7 rows; extra rows end in "+N more".
-   billboards  OPTIONAL: { enabled, info, mode, count, seed, ads[] }. Info boards come from `activity`. ads[] = optional ad billboards
-     { step?, side?, brand, headline, body, cta, audience, theme, image? }, pinned beside a step or (mode "random") scattered.
+     A card shows about 7 rows (extra rows end in "+N more"). Steps without activity data show their description on the card.
+   billboards  { enabled, info, mode, seed, ads[] }. Every ring also has a BILLBOARD fixed on its right. ads[] =
+     { step?, brand, headline, body, cta, audience, theme, image? }; `step` (node id) pins an ad to that ring, the other rings get
+     random sample ads (mode "random") or none (mode "data"). `info: false` hides the information cards.
 
    Views     First-person is a chase-cam rail flight (scroll to fly). "2D side view"
             (button or V) is a top-down orthographic flowchart on a pale sky: the journey runs
@@ -4166,14 +4168,14 @@ const WORKFLOW = {
       fields: [["Reason", "Score was 50 or above"]] }
   },
 
-  // Billboards. Information boards (above) appear automatically beside every step that has activity data; `info: false` hides them.
-  // Optional ad billboards: list them in ads[] (pin with `step`) or set mode "random" to scatter them. See the header comment.
+  // Every ring gets a fixed INFORMATION CARD on its left (the step's `activity`, or its description when there is none) and a fixed
+  // BILLBOARD on its right (an ad). Pin real ads to steps with ads[].step; the other rings get random sample ads for now.
   billboards: {
     enabled: true,
-    info: true,
-    mode: "data",        // ads: "data" = only ads that name a step | "random" = also scatter `count` ads along the journey
-    count: 4, seed: 11,  // random mode
-    ads: []              // empty = built-in sample ads (only used in "random" mode)
+    info: true,          // false = hide the information cards
+    mode: "random",      // "random" = rings without a pinned ad get a random (seeded) ad | "data" = billboards only where an ad is pinned to a step
+    seed: 11,            // random mode: change for a different assignment
+    ads: []              // ads pinned to steps ({ step: "welcome", ... }). Un-pinned ads, or the built-in samples when empty, fill the other rings
   }
 };
 
@@ -4846,6 +4848,7 @@ function drawInfoBoard(n, a, stepNo) {
   }
   // body: key/value fields, then timestamped events, then a payload block; stops with "+N more" when the board is full
   const rows = [];
+  if (a.text) rows.push({ kind: 'text', v: String(a.text) });
   (a.fields || []).forEach(([k, v]) => rows.push({ kind: 'kv', k, v: String(v) }));
   (a.events || []).forEach((e) => rows.push({ kind: 'ev', k: e.label, v: fmtTime(e.at), d: e.detail }));
   const pay = a.payload ? Object.entries(a.payload) : [];
@@ -4866,6 +4869,9 @@ function drawInfoBoard(n, a, stepNo) {
       g.fillStyle = '#f1f5ff'; g.font = '700 32px ' + SANS; g.fillText(r.k, 76, y + 32);
       g.textAlign = 'right'; g.fillStyle = '#c7d2fe'; g.font = '600 31px ' + SANS; g.fillText(r.v, W - 36, y + 32); g.textAlign = 'left';
       if (r.d) { g.fillStyle = '#8fa0c8'; g.font = '500 24px ' + SANS; g.fillText(r.d, 76, y + 62); } y += h;
+    } else if (r.kind === 'text') {                                                     // plain paragraph (step description when there is no activity data)
+      const lines = wrap(r.v, '500 31px ' + SANS, W - 72, 9); g.fillStyle = '#dbe4ff'; g.font = '500 31px ' + SANS;
+      lines.forEach((l, j) => { if (y + 40 * (j + 1) <= yMax + 14) g.fillText(l, 36, y + 34 + j * 42); }); y += lines.length * 42 + 10;
     } else if (r.kind === 'cap') {
       if (y + 44 > yMax) break;
       g.fillStyle = '#8fa0c8'; g.font = '700 20px ' + SANS; g.fillText('PAYLOAD', 36, y + 28); g.fillStyle = 'rgba(143,160,200,0.35)'; g.fillRect(150, y + 22, W - 186, 2); y += 42;
@@ -4898,56 +4904,43 @@ function makeBoard(canvas, theme, pw, ph) {                                     
   glow.position.z = -0.3; g.add(glow); g.userData.glow = glow;
   return g;
 }
-function makeAdBoard(ad) {
-  const pw = 9, g = makeBoard(drawAdPoster(ad, null), ad.theme || '#4f46e5', pw, pw * 576 / 1024);
+function makeAdBoard(ad, pw = 9) {
+  const g = makeBoard(drawAdPoster(ad, null), ad.theme || '#4f46e5', pw, pw * 576 / 1024);
   if (ad.image) g.userData.tex.image = drawAdPoster(ad, g.userData.tex);          // re-draw so the image can update the texture once loaded
   return g;
 }
 (function placeBillboards() {
   const BB = WORKFLOW.billboards || {};
   if (BB.enabled === false) return;
-  const rr = rng(BB.seed || 11), pool = (BB.ads && BB.ads.length) ? BB.ads : SAMPLE_ADS;
+  const rr = rng(BB.seed || 11), act = WORKFLOW.activity || {};
+  const ads = BB.ads || [], pinned = new Map(ads.filter((a) => a.step).map((a) => [a.step, a])), loose = ads.filter((a) => !a.step), fill = loose.length ? loose : SAMPLE_ADS;
+  const k0 = Math.floor(rr() * fill.length);
   const railPts = segs.flatMap((s) => s.curve.getPoints(24));
   const free = (x, z, d, gap) => railPts.every((q) => Math.hypot(q.x - x, q.z - z) >= d) && G.nodes.every((n) => Math.hypot(n.pos.x - x, n.pos.z - z) >= d + 1)
     && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= gap)
     && peakList.every((c) => Math.hypot(c.m.position.x - x, c.m.position.z - z) >= 16);   // keep signs off the goat crags
-  const spot = (P, side0, dz, offs, d, gap) => { for (const off of offs) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, d, gap)) return { x, z, sd }; } return null; };
-  const put = (g, s, y, extra) => { g.position.set(s.x, y, s.z); g.rotation.y = -s.sd * 0.3; scene.add(g); billboards.push({ g, y, x: s.x, z: s.z, sd: s.sd, ph: rr() * 6.28, k: 0, ...extra }); };
-
-  // 1) information boards: one beside each step that has activity data
-  const act = WORKFLOW.activity || {};
-  if (BB.info !== false) G.tour.forEach((n, i) => {
-    const a = act[n.id]; if (!a) return;
-    const pw = 6.4, ph = pw * 560 / 896, side0 = 1;    // idle boards sit to the right of the route (falls back to the left if blocked)
-    const s = spot(n.pos, side0, -6, [8.8, 11, 14, 17], 5.4, 8); if (!s) return;
-    put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', pw, ph), s, n.pos.y + 1.2, { step: i, info: true, rx: n.pos.x - 7.4, rz: n.pos.z - 4, ry: n.pos.y + 2.5 });   // reading pose: the pop-up card floats to the LEFT of the ring   // rx/rz: reading pose beside the hoop
+  const spot = (P, side0, dz, offs) => { for (const off of offs) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, 5.4, 8)) return { x, z, sd }; } return null; };
+  const put = (g, s, y, extra) => { g.position.set(s.x, y, s.z); g.rotation.y = -s.sd * 0.22; scene.add(g); billboards.push({ g, y, ph: rr() * 6.28, k: 0, ...extra }); };
+  const OFFS = [8.8, 11, 14, 17];
+  // every ring gets a STATIC information card on its left and a STATIC billboard on its right (they only move out of the way of neighbouring lanes)
+  G.tour.forEach((n, i) => {
+    const y = n.pos.y + 1.8;
+    if (BB.info !== false) {
+      const a = act[n.id] || { text: n.description || '' }, s = spot(n.pos, -1, -4, OFFS);              // no activity data → the card shows the step description
+      if (s && (act[n.id] || a.text)) put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', 6.4, 6.4 * 560 / 896), s, y, { step: i, info: true });
+    }
+    const ad = pinned.get(n.id) || (BB.mode === 'data' ? null : fill[(k0 + i) % fill.length]);           // billboard: the ad mapped to this step, else a random sample ad
+    if (ad) { const s = spot(n.pos, 1, -4, OFFS); if (s) put(makeAdBoard(ad, 6.4), s, y, { ad, step: i }); }
   });
-
-  // 2) optional ad billboards (billboards.ads): pinned to a step, or scattered at random in mode "random"
-  const rest = [];
-  pool.forEach((ad) => {
-    const n = ad.step ? G.byId.get(ad.step) : null;
-    if (n) { const s = spot(n.pos, ad.side === 'left' ? -1 : ad.side === 'right' ? 1 : (rr() < 0.5 ? 1 : -1), -7, [14, 17, 21, 26], 8, 15); if (s) put(makeAdBoard(ad), s, n.pos.y + 2.4, { ad }); }
-    else if (!ad.step) rest.push(ad);
-  });
-  if (BB.mode !== 'random') return;
-  const hops = Array.from({ length: N - 1 }, (_, i) => i).sort(() => rr() - 0.5), want = Math.min(BB.count != null ? BB.count : 4, hops.length);
-  for (let k = 0; k < want; k++) {
-    const ad = rest.length ? rest[Math.floor(rr() * rest.length)] : pool[Math.floor(rr() * pool.length)];
-    const P = segs[hops[k]].curve.getPoint(0.35 + rr() * 0.3), s = spot(P, rr() < 0.5 ? 1 : -1, 0, [14, 17, 21, 26], 8, 15);
-    if (s) put(makeAdBoard(ad), s, P.y + 2.4, { ad });
-  }
 })();
 function tickBillboards(time, blend, dt) {
   billboards.forEach((b) => {
     b.g.visible = blend < 0.4;
-    if (b.info) {                                                                       // the board for the step the owl is at flies over to the left of the hoop, grows and glows so it can be read
-      const on = Math.abs(sEff - b.step) < 0.5 ? 1 : 0, t = b.k += (on - b.k) * (1 - Math.exp(-dt * 3.5)), e = t * t * (3 - 2 * t);
-      b.g.position.x = b.x + (b.rx - b.x) * e; b.g.position.z = b.z + (b.rz - b.z) * e;
-      b.yy = b.y + (b.ry - b.y) * e + Math.sin(Math.PI * e) * 3.2;                      // lifts up and over the hoop when it changes sides
-      b.g.scale.setScalar(0.92 + 0.16 * e); b.g.rotation.y = -b.sd * 0.3 + (0.2 + b.sd * 0.3) * e; b.g.userData.glow.material.opacity = 0.28 + 0.3 * e;
+    if (b.info) {                                                                       // the card for the step the owl is at brightens a little
+      const on = Math.abs(sEff - b.step) < 0.5 ? 1 : 0; b.k += (on - b.k) * (1 - Math.exp(-dt * 4));
+      b.g.scale.setScalar(0.96 + 0.06 * b.k); b.g.userData.glow.material.opacity = 0.28 + 0.3 * b.k;
     }
-    b.g.position.y = (b.yy != null ? b.yy : b.y) + Math.sin(time * 0.8 + b.ph) * 0.2; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.01;
+    b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.12; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.008;
   });
 }
 
@@ -5885,7 +5878,7 @@ function frame() {
   orthoCam.position.copy(mapPos); orthoCam.quaternion.copy(mapQuat); orthoCam.updateMatrixWorld(true);
 
   const blend = reduceMotion ? modeTarget : smoother(modeT);
-  camera.setViewOffset(innerWidth, innerHeight, -viewShift(), viewShiftY() * (1 - blend), innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, -viewShift() * blend, viewShiftY() * (1 - blend), innerWidth, innerHeight);
   camera.updateProjectionMatrix();
   camera.position.lerpVectors(fpPos, mapPos, blend);
   camera.quaternion.slerpQuaternions(fpQuat, mapQuat, blend);

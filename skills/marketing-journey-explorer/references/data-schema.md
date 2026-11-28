@@ -10,7 +10,7 @@ const WORKFLOW = {
   edges: [ { from, to, label? }, ... ],
   tour:  [ "id", ... ],                              // optional
   activity: { <nodeId>: { status, tone, fields, events, payload } },   // optional: per-step data for the information boards
-  billboards: { enabled, info, mode, count, seed, ads: [ ... ] }      // optional
+  billboards: { enabled, info, mode, seed, ads: [ ... ] }             // optional
 };
 ```
 
@@ -30,8 +30,8 @@ const WORKFLOW = {
 ## tour[] (optional)
 Explicit order the owl visits hoops while scrolling. Keep it flowing forward; after finishing a branch lane the owl banks across to the sibling lane at the same depth. Omit for auto order (shorter branches first, merge gates only after all inputs are shown).
 
-## activity (optional): information boards
-One floating information board per step, beside the hoop (first-person view only, hidden in the 2D map). It is keyed by **node id**, so customer data maps straight onto steps. Every field is optional; steps without an entry get no board.
+## activity (optional): the information card on the left of every ring
+Every ring has a fixed **information card** to its left (first-person view only; the 2D map keeps its own step panel). The lower-third step card is hidden in first-person view. `activity` is keyed by **node id**, so customer data maps straight onto steps. Every field is optional; a step without an entry shows its `description` on the card instead.
 ```js
 activity: {
   welcome: {
@@ -50,24 +50,24 @@ activity: {
   }
 }
 ```
-Rendering rules: header shows the step number, label, node type and the status chip. Body order is `fields`, then `events`, then `payload`. About 7 rows fit; the rest end in "+N more". Long values wrap to 2 lines (fields) or are cut with "…" (payload). Suggested content per step type:
+Rendering rules: header shows the step number, label, node type and the status chip. Body order is `text` (description fallback), `fields`, `events`, then `payload`. About 7 rows fit; the rest end in "+N more". Long values wrap to 2 lines (fields) or are cut with "…" (payload). Suggested content per step type:
 - **Email:** Subject, Template; events Sent / Opened / Clicked (+ `detail` = clicked link); status "Opened" / "Clicked" / "Bounced" (`bad`).
 - **Form fill / trigger:** Form name; event Submitted; `payload` = the submission fields.
 - **Wait:** Wait length; events Started / Ended. **Decision:** Rule and Result. **Action:** the field changed, record id, owner.
 
-Behaviour: boards for the other steps float to the **right** of the route, smaller and slightly further out. The board (pop-up card) for the step the owl is at flies up and over the hoop to float on the **left** of the ring, grows and glows so it is readable, then returns to the right when the owl moves on. Boards keep clear of rails, gates, crags and each other (an idle board falls back to the left if the right is blocked).
+Layout: cards and billboards are **static**. Each ring has its information card at lateral 8.8 to the left and a billboard at 8.8 to the right (4 units ahead of the gate, 1.8 up, angled slightly inward). They keep clear of rails, gates, crags and each other, so if a side is blocked (e.g. by a neighbouring branch lane) the board moves further out or to the other side. The card for the step the owl is at brightens slightly. Boards are hidden in the 2D map.
 
-## billboards (optional)
+## billboards (optional): the billboard on the right of every ring
 ```js
 billboards: {
-  enabled: true,    // false = no billboards at all
-  info: true,       // false = hide the information boards (activity data stays)
-  mode: "data",     // ad billboards: "data" = only ads that name a `step` | "random" = also scatter `count` ads along the hops
-  count: 4, seed: 11,   // random mode
-  ads: []           // optional ad billboards; empty = built-in sample ads (only used in "random" mode)
+  enabled: true,    // false = no cards or billboards at all
+  info: true,       // false = hide the information cards (activity data stays)
+  mode: "random",   // "random": rings without a pinned ad get a random (seeded) ad | "data": billboards only where an ad is pinned to a step
+  seed: 11,         // random mode: change for a different assignment
+  ads: []           // ads pinned to steps. Un-pinned ads (or the built-in samples when empty) fill the other rings
 }
 ```
-**ads[]** (optional ad billboards, separate from the information boards): `step` (node id to pin beside), `side`, `brand`, `headline`, `body`, `cta`, `audience`, `theme` (hex), `image` (URL; needs CORS or a data: URL). They use the larger 9-unit ad sign and keep ≥ 8 from rails/gates and ≥ 15 from other signs.
+**ads[]** entries: `step` (node id: pin to that ring's right side; omit to put the ad in the random pool), `brand`, `headline`, `body`, `cta`, `audience`, `theme` (hex), `image` (URL; needs CORS or a data: URL). Mapping customer data later: one entry per (offer, step), with `mode: "data"` to show billboards only where you pinned one.
 
 ## TYPES
 ```js

@@ -7,7 +7,7 @@
       "name": "marketing-journey-explorer",
       "source": "./",
       "description": "Turn a marketing automation / customer journey into an interactive 3D owl-flight page.",
-      "version": "0.8.1"
+      "version": "0.9.0"
     }
   ]
 }
