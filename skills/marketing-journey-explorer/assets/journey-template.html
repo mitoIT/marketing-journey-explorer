@@ -292,6 +292,7 @@
     }
     shown = true;
     if (!boot) return;
+    if (!boot.parentNode) document.body.appendChild(boot);          // the loading card is removed once ready: re-attach it so late errors are visible
     boot.classList.add('fail');
     boot.classList.remove('ready');
     boot.style.opacity = '1';
@@ -313,6 +314,17 @@
       return !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
     } catch (e) { return false; }
   }
+  var stage = 'starting';
+  window.__bootStage = function (n) { stage = n; };
+  var lite = function () { location.href = location.pathname + '?quality=phone&safe=1' + location.hash; };
+  setTimeout(function () {                                   // still on the loading screen after a while: offer the light version
+    if (shown || !boot) return;
+    if (title) title.textContent = 'Still loading…';
+    if (msg) msg.textContent = 'This is taking longer than usual (last step: ' + stage + '). On some phones the full scene is too heavy.';
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open the light version';
+    b.style.cssText = 'margin-top:14px;padding:12px 18px;border-radius:12px;border:1px solid rgba(190,205,255,.4);background:#3b5bdb;color:#fff;font:600 15px system-ui,sans-serif';
+    b.onclick = lite; var card = boot.querySelector('.card'); if (card) card.appendChild(b);
+  }, 9000);
   window.__bootShowError = showError;
   window.__bootReady = ready;
   window.addEventListener('error', function (e) {
@@ -4310,15 +4322,18 @@ function buildGraph(cfg) {
   return { nodes, edges, tour, byId };
 }
 
+window.__bootStage && window.__bootStage('graph');
 const G = buildGraph(WORKFLOW);
 const N = G.tour.length;
 const R = TUNE.gateRadius;
 
 /* ---------- quality tiers (mobile / low-power start lower; adaptive may step down) ---------- */
 const params = new URLSearchParams(location.search);
-const qualityLocked = params.has('quality');
+const SAFE = params.has('safe');                                 // ?safe=1: light tier, no optional extras (used as an automatic fallback)
+const qualityLocked = params.has('quality') || SAFE;
 function isPhone() { return innerWidth <= 900 || innerHeight <= 540; }
 function detectStartTier() {
+  if (SAFE) return 3;
   const q = params.get('quality');
   if (q === 'high' || q === '0') return 0;
   if (q === 'mid' || q === '1') return 1;
@@ -4370,6 +4385,7 @@ const QT = QUALITY_TIERS[startTier];
 const Q = { tier: startTier, fps: 60, frameMs: 16, measure: null };
 
 /* ---------- renderer / scene ---------- */
+window.__bootStage && window.__bootStage('renderer');
 const renderer = new THREE.WebGLRenderer({ antialias: QT.aa, alpha: false, powerPreference: startTier ? 'low-power' : 'high-performance' });
 renderer.setPixelRatio(QT.pr());
 renderer.setClearColor('#cfe3f7');
@@ -4463,6 +4479,11 @@ function makePeak(radius, height, seed, snow) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  setTimeout(() => { if (renderer.getContext().isContextLost() && window.__bootShowError) window.__bootShowError('The graphics context was lost', 'The device ran out of graphics memory.', 'Reload the page. If it keeps happening, open it with ?quality=phone for a lighter version.'); }, 4000);
+});
+window.__bootStage && window.__bootStage('mountains');
 const mountains = new THREE.Group(); mountains.position.y = -62; scene.add(mountains);
 const peakList = [];                       // rocky crags the goats climb
 const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 });
@@ -4487,6 +4508,7 @@ const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading
   }
 }
 
+window.__bootStage && window.__bootStage('clouds');
 /* ---------- volumetric-looking clouds: soft puff clusters drifting with the wind ---------- */
 function cloudTexture(seed, style) {
   const r = rng(seed), S = 384, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
@@ -4535,7 +4557,7 @@ const CLOUD_KINDS = {
   high: { n: QT.clouds.high, y: [62, 120],  x: [0, 260],  size: [90, 160], puffs: 3, vz: [0.6, 1.3], op: 0.5, tex: 'wisp', flat: 0.34 }                                    // wispy cirrus streaks high up
 };
 const clouds = []; const cr = rng(77);
-Object.entries(CLOUD_KINDS).forEach(([kind, K]) => {
+try { Object.entries(CLOUD_KINDS).forEach(([kind, K]) => {
   for (let i = 0; i < K.n; i++) {
     const g = new THREE.Group(), size = K.size[0] + cr() * (K.size[1] - K.size[0]), sprites = [], texs = CLOUD_TEX[K.tex];
     for (let j = 0; j < K.puffs; j++) {
@@ -4547,7 +4569,7 @@ Object.entries(CLOUD_KINDS).forEach(([kind, K]) => {
     const o = { g, kind, K, sprites, vx: (cr() - 0.5) * 1.6, vz: K.vz[0] + cr() * (K.vz[1] - K.vz[0]), size };
     placeCloud(o, true); scene.add(g); clouds.push(o);
   }
-});
+}); } catch (e) { console.warn('clouds disabled', e); }
 function placeCloud(o, any) {
   const K = o.K, sd = cr() < 0.5 ? -1 : 1;
   o.g.position.x = (K.x[0] + cr() * (K.x[1] - K.x[0])) * (K.x[0] === 0 ? (cr() < 0.5 ? -1 : 1) : sd);
@@ -4964,10 +4986,10 @@ function drawJourneyBoard(n, a, stepNo) {                                       
 function makeHolo(canvas, theme, pw, ph) {                                       // the projected panel: two-sided translucent face, scanlines, glow, emitter and light cone
   const g = new THREE.Group(), th = new THREE.Color(theme), white = new THREE.Color('#ffffff');
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(QT.aniso || 4, renderer.capabilities.getMaxAnisotropy()); g.userData.tex = tex;
-  const face = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false }); g.userData.face = face;
+  const face = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }); g.userData.face = face;
   const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); front.position.z = 0.02;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); back.rotation.y = Math.PI; back.position.z = -0.02;       // readable from either side
-  const scanMat = new THREE.MeshBasicMaterial({ map: SCAN_TEX, color: th.clone().lerp(white, 0.5), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const scanMat = new THREE.MeshBasicMaterial({ map: SCAN_TEX, color: th.clone().lerp(white, 0.5), transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });   // static scanlines, no flicker
   const scanF = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scanMat); scanF.position.z = 0.04;
   const scanB = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scanMat); scanB.rotation.y = Math.PI; scanB.position.z = -0.04;
   g.add(front, back, scanF, scanB);
@@ -5035,18 +5057,15 @@ function buildBoardLayout() {
                   : { journey: true, n, a: act[n.id], step: i, x: s.x, z: s.z, y: n.pos.y + 1.8, yaw: -s.sd * 0.22, pw: 6.4 });   // default: a journey hologram for this step
   });
 }
-buildBoardLayout();
+window.__bootStage && window.__bootStage('boards');
+try { buildBoardLayout(); } catch (e) { console.warn('boards disabled', e); }
 function tickBillboards(time, blend, dt) {
-  SCAN_TEX.offset.y = (time * 0.12) % 1;                                                // scanlines crawl up every hologram
   const win = boardPortrait ? [1.2, 2] : (QT.boardWin || [4.5, 6.5]); let made = 0;   // portrait phones: only the current step's card
   billboards.forEach((b) => {
     const dist = Math.abs(sEff - b.step);
     if (!b.g) { if (dist < win[0] && made < 1 && blend < 0.4) { materializeBoard(b); made++; } else return; }   // at most one new board per frame
     else if (dist > win[1]) { disposeBoard(b); return; }
     b.g.visible = blend < 0.4 && (!boardPortrait || dist < 0.8);
-    { const ph = b.ph, glitch = ((time * 0.37 + ph) % 1) < 0.025;                         // holographic flicker with an occasional brief glitch
-      b.g.userData.face.opacity = (0.9 + 0.06 * Math.sin(time * 27 + ph * 5) + 0.02 * Math.sin(time * 61)) * (glitch ? 0.5 : 1);
-      b.g.position.x = b.x + (glitch ? 0.07 * Math.sin(time * 90) : 0); }
     if (b.info || b.journey) {                                                          // the hologram for the step the owl is at brightens a little
       const on = dist < 0.5 ? 1 : 0; b.k += (on - b.k) * (1 - Math.exp(-dt * 4));
       b.g.scale.setScalar(0.96 + 0.06 * b.k); b.g.userData.glow.material.opacity = 0.28 + 0.3 * b.k;
@@ -5250,13 +5269,14 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
   owl.scale.setScalar(0.55);                                 // half the original size
   return { owl, wings, head, tail, feet };
 }
+window.__bootStage && window.__bootStage('owl');
 const OWL = makeOwl(!!QT.owlLite);
 /* ---------- ambient owls: other snowy owls that fly through the scene at random (lighter model, fewer feathers) ----------
    Each one spawns now and then relative to the hero owl's view, flies a pass (toward the camera, away along the route or
    crossing it high/low), weaving and gliding, then despawns. Count is capped by the quality tier; hidden in the 2D view. */
 const ambientOwls = [];
 setTimeout(function makeAmbientOwls() {   // built shortly after the first frame so the scene appears sooner
-  const n = QT.ambient || 0;
+  const n = SAFE ? 0 : (QT.ambient || 0);
   for (let i = 0; i < n; i++) {
     const o = makeOwl(true, 17 + i * 29); o.owl.visible = false; o.owl.rotation.order = 'YXZ'; scene.add(o.owl);
     ambientOwls.push({ ...o, on: false, wait: 3 + i * 3.5 + Math.random() * 4, v: V3(), life: 0, ph: Math.random() * 6.28, freq: 1.5 + Math.random() * 0.6, weave: Math.random() * 6.28, sc: 0.8 + Math.random() * 0.3 });
@@ -5297,7 +5317,7 @@ function makeBranch(seed) {
 }
 const perchBranches = [];
 [G.tour[0], G.tour[G.tour.length - 1]].forEach((n, i) => {
-  const g = makeBranch(31 + i * 11); g.position.set(n.pos.x, n.pos.y + PERCH_Y, n.pos.z); g.rotation.y = i ? -0.12 : 0.12; scene.add(g);
+  let g; try { g = makeBranch(31 + i * 11); } catch (e) { console.warn('branch disabled', e); return; } g.position.set(n.pos.x, n.pos.y + PERCH_Y, n.pos.z); g.rotation.y = i ? -0.12 : 0.12; scene.add(g);
   perchBranches.push({ g, y: g.position.y, ph: i * 2.1 });
 });
 function tickPerch(time, blend) {
@@ -6102,10 +6122,8 @@ function frame() {
 
   // environment: sky follows the camera and cross-fades to a pale flat sky in 2D; peaks flatten away
   sky.position.copy(camera.position); skyMat.uniforms.uMap.value = blend;
-  tickBillboards(time, blend, dt);
-  tickGoats(dt, time, blend);
-  tickAmbientOwls(dt, time, blend);
-  tickPerch(time, blend);
+  guard('boards', () => tickBillboards(time, blend, dt)); guard('goats', () => tickGoats(dt, time, blend));
+  guard('ambient', () => tickAmbientOwls(dt, time, blend)); guard('perch', () => tickPerch(time, blend));
   mountains.scale.y = Math.max(0.001, 1 - blend * 1.05); mountains.visible = blend < 0.97;
   const envA = 1 - clamp(blend * 1.15);
   // clouds drift continuously (even when idle) and recycle around the owl along the rail
@@ -6287,6 +6305,8 @@ function frame() {
 }
 
 let running = false;
+const _dead = {};
+function guard(name, fn) { if (_dead[name]) return; try { fn(); } catch (e) { _dead[name] = 1; console.warn('feature disabled after an error:', name, e); } }   // one broken extra never stops the render loop
 let lastFrameT = 0;
 function loop(now) {
   if (document.hidden) { running = false; return; }
@@ -6300,6 +6320,7 @@ function loop(now) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { clock.getDelta(); requestAnimationFrame(loop); } });
 
 resize();
+window.__bootStage && window.__bootStage('first frame');
 applyTier(startTier);
 requestAnimationFrame(loop);
 window.__journey = {
@@ -6332,7 +6353,9 @@ window.__journey = {
 
 } catch (err) {
   var t = (err && (err.stack || err.message)) || String(err);
-  if (window.__bootShowError) window.__bootShowError("This journey could not start", t);
+  if (!/[?&]safe=1/.test(location.search) && /^(https?|file):$/.test(location.protocol)) {   // first failure: retry once with the light profile
+    location.replace(location.pathname + '?quality=phone&safe=1' + location.hash); 
+  } else if (window.__bootShowError) window.__bootShowError("This journey could not start", t);
   else throw err;
 }
 </script>

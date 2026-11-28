@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.13.0)
+# Scene spec: clouds, crags and mountain goats (current: v0.13.1)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -53,4 +53,12 @@ Other snowy owls fly through the scene at random (`makeAmbientOwls`, `spawnAmbie
 `makeBranch(seed)` builds a low-poly floating tree branch: a gnarled 5.4-unit limb (jittered 7-sided cylinder, pale cut ends), four side twigs and needle sprays (fans of 5-sided cones in two greens) at the ends and a tuft near the middle. One sits under the **first** gate and one under the **last** gate (`PERCH_Y` = -0.92 below the gate centre, so the branch fits inside the ring and the perched owl's feet rest on it). Branches bob and sway gently, are hidden in the 2D view, and cost about 40 small meshes each (kept on phones). See `owl-spec.md` for the perched pose.
 
 ## Holograms (boards)
-`makeHolo(canvas, theme, pw, ph)` builds every board (information card, journey panel, optional ad): a two-sided `MeshBasicMaterial` face with a transparent poster canvas (`holoFrame` draws a 74%-opaque navy panel, grid, type-coloured header, glowing border and bright corner brackets), an additive scanline overlay (`SCAN_TEX`, scrolled in `tickBillboards`), an additive glow plane, a faint additive light cone widening up from a small emitter (dark-metal disc with a glowing ring) below the panel. Per frame: face opacity 0.82-0.98 with a fast flicker, and a brief glitch (opacity halves, x jitters) about 2.5% of the time; the current step's holograms glow a bit more. `drawInfoBoard` (activity), `drawJourneyBoard` (route strip, description, next steps) and `drawAdPoster` share the look. Shared textures (`GLOW_TEX`, `SCAN_TEX`) are never disposed with a board.
+`makeHolo(canvas, theme, pw, ph)` builds every board (information card, journey panel, optional ad): a two-sided `MeshBasicMaterial` face with a transparent poster canvas (`holoFrame` draws a 74%-opaque navy panel, grid, type-coloured header, glowing border and bright corner brackets), an additive scanline overlay (`SCAN_TEX`), an additive glow plane, a faint additive light cone widening up from a small emitter (dark-metal disc with a glowing ring) below the panel. The panels are steady: no flicker, glitch or moving scanlines (the scanlines are static at 10% opacity). The current step's holograms glow a bit more. `drawInfoBoard` (activity), `drawJourneyBoard` (route strip, description, next steps) and `drawAdPoster` share the look. Shared textures (`GLOW_TEX`, `SCAN_TEX`) are never disposed with a board.
+
+## Startup resilience (v0.13.1)
+Because a load that never finishes cannot be debugged remotely, the page now degrades instead of dying:
+- **Boot stages** (`__bootStage`: graph, renderer, mountains, clouds, owl, boards, first frame). If the loading card is still up after 9 s it says so, names the last stage and offers **"Open the light version"** (`?quality=phone&safe=1`).
+- **Safe mode** (`?safe=1`): forces tier 3, locks quality, no ambient owls. If startup **throws**, the page retries once automatically in safe mode (http/https/file only); a second failure shows the error card with the stack.
+- **Per-feature guards:** boards, goats, ambient owls and the perch branches run through `guard(name, fn)` each frame, which disables that one feature after an error and logs a warning, so the render loop keeps going; cloud and branch construction and `buildBoardLayout()` are wrapped in try/catch.
+- **WebGL context loss** (iOS drops the context under memory pressure): after 4 s without a restore the card "The graphics context was lost" appears. The boot card is re-attached to the page if it was already removed, so late errors are always visible.
+- Syntax is checked as ES2019 and no runtime API newer than iOS 15 is used at load; `roundRect` and `flatMap` are polyfilled.
