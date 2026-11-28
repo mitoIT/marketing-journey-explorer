@@ -4918,9 +4918,9 @@ function makeAdBoard(ad) {
   const act = WORKFLOW.activity || {};
   if (BB.info !== false) G.tour.forEach((n, i) => {
     const a = act[n.id]; if (!a) return;
-    const pw = 6.4, ph = pw * 560 / 896, side0 = -1;   // left of the hoop: the first-person view is framed right of centre, so the left has the room (falls back to the right if blocked)
+    const pw = 6.4, ph = pw * 560 / 896, side0 = 1;    // idle boards sit to the right of the route (falls back to the left if blocked)
     const s = spot(n.pos, side0, -6, [8.8, 11, 14, 17], 5.4, 8); if (!s) return;
-    put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', pw, ph), s, n.pos.y + 1.2, { step: i, info: true, rx: n.pos.x + s.sd * 7.4, rz: n.pos.z - 4, ry: n.pos.y + 2.5 });   // rx/rz: reading pose beside the hoop
+    put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', pw, ph), s, n.pos.y + 1.2, { step: i, info: true, rx: n.pos.x - 7.4, rz: n.pos.z - 4, ry: n.pos.y + 2.5 });   // reading pose: the pop-up card floats to the LEFT of the ring   // rx/rz: reading pose beside the hoop
   });
 
   // 2) optional ad billboards (billboards.ads): pinned to a step, or scattered at random in mode "random"
@@ -4941,10 +4941,11 @@ function makeAdBoard(ad) {
 function tickBillboards(time, blend, dt) {
   billboards.forEach((b) => {
     b.g.visible = blend < 0.4;
-    if (b.info) {                                                                       // the board for the step the owl is at glides beside the hoop, grows and glows so it can be read
+    if (b.info) {                                                                       // the board for the step the owl is at flies over to the left of the hoop, grows and glows so it can be read
       const on = Math.abs(sEff - b.step) < 0.5 ? 1 : 0, t = b.k += (on - b.k) * (1 - Math.exp(-dt * 3.5)), e = t * t * (3 - 2 * t);
-      b.g.position.x = b.x + (b.rx - b.x) * e; b.g.position.z = b.z + (b.rz - b.z) * e; b.yy = b.y + (b.ry - b.y) * e;
-      b.g.scale.setScalar(0.92 + 0.16 * e); b.g.rotation.y = -b.sd * (0.3 - 0.1 * e); b.g.userData.glow.material.opacity = 0.28 + 0.3 * e;
+      b.g.position.x = b.x + (b.rx - b.x) * e; b.g.position.z = b.z + (b.rz - b.z) * e;
+      b.yy = b.y + (b.ry - b.y) * e + Math.sin(Math.PI * e) * 3.2;                      // lifts up and over the hoop when it changes sides
+      b.g.scale.setScalar(0.92 + 0.16 * e); b.g.rotation.y = -b.sd * 0.3 + (0.2 + b.sd * 0.3) * e; b.g.userData.glow.material.opacity = 0.28 + 0.3 * e;
     }
     b.g.position.y = (b.yy != null ? b.yy : b.y) + Math.sin(time * 0.8 + b.ph) * 0.2; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.01;
   });

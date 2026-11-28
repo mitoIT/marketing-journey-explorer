@@ -55,7 +55,7 @@ Rendering rules: header shows the step number, label, node type and the status c
 - **Form fill / trigger:** Form name; event Submitted; `payload` = the submission fields.
 - **Wait:** Wait length; events Started / Ended. **Decision:** Rule and Result. **Action:** the field changed, record id, owner.
 
-Behaviour: boards for other steps float beside the route, smaller and slightly further out. The board for the step the owl is at glides in beside the hoop, grows and glows so it is readable. Boards sit left of the hoop by default (the view is framed right of centre) and fall back to the right if the left is blocked. They keep clear of rails, gates, crags and each other.
+Behaviour: boards for the other steps float to the **right** of the route, smaller and slightly further out. The board (pop-up card) for the step the owl is at flies up and over the hoop to float on the **left** of the ring, grows and glows so it is readable, then returns to the right when the owl moves on. Boards keep clear of rails, gates, crags and each other (an idle board falls back to the left if the right is blocked).
 
 ## billboards (optional)
 ```js
