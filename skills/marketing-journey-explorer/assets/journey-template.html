@@ -4541,7 +4541,7 @@ const goats = [], Y_UP = V3(0, 1, 0);
         if (i) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
       }
       if (!ok) continue;
-      const model = makeGoat(), S = 5.8 + gr() * 0.8; model.g.scale.setScalar(S); pk.m.add(model.g);
+      const model = makeGoat(), S = 2.9 + gr() * 0.4; model.g.scale.setScalar(S); pk.m.add(model.g);
       goats.push({ ...model, peak: pk.m, P, N: Nn, cum, total: cum[n - 1], s: gr() * cum[n - 1], dir: gr() < 0.5 ? 1 : -1, wait: gr() * 3, wa: 0, phase: gr() * 6.28, S, ph: gr() * 6.28 });
     }
   });
@@ -4941,12 +4941,13 @@ function makeOwl() {
 
   // body: smooth cream underlay + shingled coat; brown chevron barring mostly on the back and flanks
   const bodyU = new THREE.IcosahedronGeometry(0.97, 3); bodyU.scale(0.58, 0.56, 1.0);
-  owl.add(new THREE.Mesh(bodyU, under));
-  coat(owl, { radii: [0.58, 0.56, 1.0], count: 620, len: 0.4, tilt: 0.38, lift: 0.045, mats: { plain: FM.plain, chev: FM.chev },
+  const bodyG = new THREE.Group(); bodyG.scale.x = 0.86; owl.add(bodyG);       // slimmer body (wings, head and legs are placed to match)
+  bodyG.add(new THREE.Mesh(bodyU, under));
+  coat(bodyG, { radii: [0.58, 0.56, 1.0], count: 620, len: 0.4, tilt: 0.38, lift: 0.045, mats: { plain: FM.plain, chev: FM.chev },
     pick: (d, rr) => (d.y > 0.1 ? (rr() < 0.5 ? 'chev' : 'plain') : (d.y > -0.3 && rr() < 0.12 ? 'chev' : 'plain')) });
 
   // head: round, no ear tufts. Down-soft feather coat; facial disc feathers radiate out from the beak.
-  const head = new THREE.Group(); head.position.set(0, 0.52, -0.72); owl.add(head);
+  const head = new THREE.Group(); head.position.set(0, 0.52, -0.72); head.scale.x = 0.92; owl.add(head);
   const skull = new THREE.IcosahedronGeometry(0.46, 3); skull.scale(1.04, 0.94, 0.94); head.add(new THREE.Mesh(skull, under));
   const eyeAt = [new THREE.Vector3(-0.2, 0.05, -0.43), new THREE.Vector3(0.2, 0.05, -0.43)], beakAt = new THREE.Vector3(0, -0.1, -0.46);
   coat(head, { radii: [0.48, 0.44, 0.44], count: 300, len: 0.2, tilt: 0.45, lift: 0.025, mats: { plain: FM.plain, chev: FM.chev },
@@ -4989,7 +4990,7 @@ function makeOwl() {
   };
   const wings = [];
   [1, -1].forEach((sd) => {
-    const shoulder = new THREE.Group(); shoulder.position.set(sd * 0.5, 0.16, -0.15); shoulder.scale.x = sd; owl.add(shoulder);
+    const shoulder = new THREE.Group(); shoulder.position.set(sd * 0.44, 0.16, -0.15); shoulder.scale.x = sd; owl.add(shoulder);
     const root = new THREE.Group(); shoulder.add(root);
     root.add(hull([[0, 0.09, -0.55], [0, -0.05, -0.55], [0, 0.09, 0.75], [0, -0.05, 0.75], [1.0, 0.05, -0.42], [1.0, -0.04, -0.42], [1.0, 0.05, 1.0], [1.0, -0.04, 1.0]], under));
     wingRows(root, 0.04, 1.0, [0.09, 0.05], [-0.55, -0.42], [0.75, 1.0], 4, 0.095);
@@ -5016,7 +5017,7 @@ function makeOwl() {
   /* ---- feathered legs + dark talons. Hanging down when hovering, swept back with claws up when moving ---- */
   const feet = [];
   [-1, 1].forEach((sx) => {
-    const hip = new THREE.Group(); hip.position.set(sx * 0.2, -0.38, 0.15); owl.add(hip);
+    const hip = new THREE.Group(); hip.position.set(sx * 0.17, -0.38, 0.15); owl.add(hip);
     const leg = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 3), under); leg.scale.set(0.9, 2.1, 1.1); leg.position.y = -0.22; hip.add(leg);
     const leg2 = new THREE.Mesh(unitFeather, FM.plain); // a few shaggy leg feathers
     for (let k = 0; k < 5; k++) { const lf = new THREE.Mesh(unitFeather, FM.plain); lf.scale.set(0.34, 1, 0.34 / ASPECT * 0.7); lf.position.set(0, -0.05 - k * 0.07, (k % 2 ? 1 : -1) * 0.06); lf.rotation.set(0, (k % 2 ? 1 : -1) * 0.5, -Math.PI / 2 + 0.2); hip.add(lf); }

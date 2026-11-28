@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.7.0)
+# Scene spec: clouds, crags and mountain goats (current: v0.7.1)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -14,7 +14,7 @@ Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mounta
 ## Crags and mountain goats
 - Rocky **crags** (`peakList`, `crag: true`) stand close to the route: |x| 38–50, radius 21–29, height 56–78, almost no snow (0.93). They are tagged `'fore'`, so low quality tiers hide them (and their goats).
 - **Goats** (`makeGoat`, `placeGoats`, `tickGoats`): low-poly, faces +z. Body, rump, neck, head with swept-back horns, beard, ears, tail, four two-segment legs with hooves. Coat `#e3d9c4`, legs `#a89b84`, fog off on the goat materials so they stay readable in the haze.
-- Placement: per crag 2 goats (1 on the middle tier). Each gets a climbing path of 22 samples on the side facing the route at relative height 0.55–0.9, found by **raycasting the actual crag mesh** (so feet follow the roughened surface). Paths with overhangs (normal.y < 0.1) are skipped. Goat scale 5.8–6.6 so they read from the chase camera.
+- Placement: per crag 2 goats (1 on the middle tier). Each gets a climbing path of 22 samples on the side facing the route at relative height 0.55–0.9, found by **raycasting the actual crag mesh** (so feet follow the roughened surface). Paths with overhangs (normal.y < 0.1) are skipped. Goat scale 2.9–3.3 (half the earlier size, so they read as small distant specks that you notice as you fly by).
 - Behaviour: walks up the path at 0.5 body-lengths/s, down at 0.75, rests 2.5–6.5 s at each end (looks around, grazing nods). Diagonal gait (each leg swings ±0.55 rad, knee lifts 0.9 rad on the forward swing). The goat orients to the slope normal blended 35% toward world-up, faces its travel direction, and bobs slightly while walking.
 - Goats are children of their crag mesh, so they flatten away with the mountains in the 2D view; `tickGoats` skips hidden crags and the 2D view. `window.__journey.goats` exposes world positions and screen coordinates for debugging.
 

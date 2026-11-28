@@ -1,11 +1,11 @@
-# Owl spec (current: v0.5.0)
+# Owl spec (current: v0.7.1)
 
 Source: `makeOwl()` and the "wing cycle" block in the animation loop of `assets/journey-template.html`. Procedural: three.js primitives, convex-hull underlays and generated feather meshes. The model faces **-z**. At rest the owl hovers **facing the camera** (flapping, claws down, tilted back as if about to land), so its eyes and ear tufts are the focus. While flying away from the camera you see its back, wings and tail.
 
 ## Look (snowy owl, tier 2: procedural semi-realistic)
 Everything is generated in code; no external assets, so the template stays a single file (~0.8 MB).
 - **Feathers:** real feather meshes (`featherGeo`: curved, tapered, rounded tip, smooth normals), textured with canvas-generated barb/bar textures (`plain`, `chev`, `spot`, `band`, `tail`) and a shared bump map (`bumpScale` 1.2).
-- **Body:** smooth cream underlay + ~620 instanced feathers shingled in overlapping rows (tilt 0.38 rad). Brown chevron barring is mostly on the back/flanks (`chev` on ~50% of dorsal feathers); the belly is mostly clean white.
+- **Body:** slim (`bodyG.scale.x` 0.86; head 0.92, wing shoulders at ±0.44, hips at ±0.17). Smooth cream underlay + ~620 instanced feathers shingled in overlapping rows (tilt 0.38 rad). Brown chevron barring is mostly on the back/flanks (`chev` on ~50% of dorsal feathers); the belly is mostly clean white.
 - **Head:** smooth skull + ~300 small feathers, tilted down (`head.rotation.x` = -0.26, easing to -0.66 while hovering so it stays level as the body flares back). Pointy ear tufts: three narrow dark-tipped feathers per side (lengths 0.62/0.50/0.42), leaning outward. Facial-disc feathers radiate away from the beak; none cover the eyes. Crown carries chevron flecks. Yellow emissive eyes with black pupils, lids and glints; small black beak. Head rotation.y is 0 plus a gentle ±0.2 sway.
 - **Wings:** three hinged segments (root → mid → tip). Root/mid are cream hull underlays covered with 4 overlapping instanced rows of covert/secondary feathers (`wingRows`); the trailing two rows carry the dark bars. The tip has 9 long primaries in two layers (banded upper, spotted lower), width 0.25.
 - **Tail:** 9 fanned feathers with three dark cross-bars, alternately lifted 0.012 for layering.
