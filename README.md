@@ -2,6 +2,12 @@
 
 A Claude Code plugin with one skill that turns a marketing automation, customer journey or any step-by-step workflow into a single, self-contained interactive HTML page. A snowy owl flies through each step as a glowing hoop across an alpine sky: the owl hovers facing you; scroll forward and it turns and flies to the next step, scroll backward and it dives toward the screen while the camera swings round to chase it, and when it stands still it hovers and flaps its wings. Every ring has a fixed information card on its left showing that step's activity (an email's subject and opened/clicked timestamps, a form's submission time and payload, and so on, fed from per-step data) and a journey hologram on its right (where the step sits in the journey, its description and what comes next). All boards are translucent holograms; ads can optionally be pinned to steps. A 2D side view shows the same journey as a flowchart.
 
+## Live sample
+The bundled sample is published to GitHub Pages by `.github/workflows/pages.yml` whenever the template changes on `main`:
+**https://mitoit.github.io/marketing-journey-explorer/** (live once Pages is enabled; see below). Open that link in Safari or Chrome, including on a phone.
+
+One-time setup: merge to `main`, then in the repository go to **Settings → Pages → Build and deployment → Source: GitHub Actions**, and run the workflow from the Actions tab (or push a change to the template).
+
 ## Install
 ```bash
 /plugin marketplace add mitoIT/marketing-journey-explorer
