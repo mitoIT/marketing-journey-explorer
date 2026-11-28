@@ -9,7 +9,8 @@ const WORKFLOW = {
   nodes: [ { id, type, label, description, pos?, countdown? }, ... ],
   edges: [ { from, to, label? }, ... ],
   tour:  [ "id", ... ],                              // optional
-  billboards: { mode, count, seed, ads: [ ... ] }     // optional
+  activity: { <nodeId>: { status, tone, fields, events, payload } },   // optional: per-step data for the information boards
+  billboards: { enabled, info, mode, count, seed, ads: [ ... ] }      // optional
 };
 ```
 
@@ -29,32 +30,44 @@ const WORKFLOW = {
 ## tour[] (optional)
 Explicit order the owl visits hoops while scrolling. Keep it flowing forward; after finishing a branch lane the owl banks across to the sibling lane at the same depth. Omit for auto order (shorter branches first, merge gates only after all inputs are shown).
 
-## billboards (optional)
-Floating ad signs beside the rail in the first-person view (hidden in the 2D map). Each sign has a front and back face, a soft glow and little hover thrusters.
+## activity (optional): information boards
+One floating information board per step, beside the hoop (first-person view only, hidden in the 2D map). It is keyed by **node id**, so customer data maps straight onto steps. Every field is optional; steps without an entry get no board.
 ```js
-billboards: {
-  mode: "random",   // "random": scatter `count` ads along the hops (plus any ads pinned to a step) | "data": only ads that have a `step`
-  count: 4,         // random mode: number of signs (capped at N-1 hops)
-  seed: 11,         // random mode: stable layout; change for a different one
-  enabled: true,    // false turns billboards off
-  ads: []           // empty = built-in sample ads (SAMPLE_ADS in the template)
+activity: {
+  welcome: {
+    status: "Clicked", tone: "good",                                    // header chip; tone = good | warn | bad | info
+    fields: [["Subject", "Welcome to Northwind: your guide is inside"], ["Template", "Welcome v3"]],   // [label, value] rows
+    events: [                                                           // timestamped rows; `at` = ISO date-time (shown like "Mar 2, 9:41 AM")
+      { label: "Sent", at: "2026-03-02T09:15:00" },
+      { label: "Opened", at: "2026-03-02T09:41:12" },
+      { label: "Clicked", at: "2026-03-02T09:43:30", detail: "northwind.io/pricing" }
+    ]
+  },
+  form: {
+    status: "Submitted", tone: "good",
+    events: [{ label: "Submitted", at: "2026-03-02T09:14:07" }],
+    payload: { first_name: "Ava", email: "ava.chen@northwind.io", company: "Northwind" }   // key/value block in monospace
+  }
 }
 ```
-**ads[]** (this is where customer data gets mapped):
-| field | notes |
-|---|---|
-| `step` | node id: pin the sign beside that gate (slightly ahead of it). Omit to let it fill a random slot |
-| `side` | `"left"` \| `"right"` (with `step`); auto if omitted, and flipped automatically if that side is blocked |
-| `brand` | small brand name, top right of the poster |
-| `headline`, `body` | poster text (wrapped to 3 and 2 lines) |
-| `cta` | button label, bottom left |
-| `audience` | small "For: …" line, bottom right (e.g. a segment name) |
-| `theme` | hex colour for the poster gradient, frame and glow |
-| `image` | optional image URL drawn on the right of the poster (needs CORS or a data: URL) |
+Rendering rules: header shows the step number, label, node type and the status chip. Body order is `fields`, then `events`, then `payload`. About 7 rows fit; the rest end in "+N more". Long values wrap to 2 lines (fields) or are cut with "…" (payload). Suggested content per step type:
+- **Email:** Subject, Template; events Sent / Opened / Clicked (+ `detail` = clicked link); status "Opened" / "Clicked" / "Bounced" (`bad`).
+- **Form fill / trigger:** Form name; event Submitted; `payload` = the submission fields.
+- **Wait:** Wait length; events Started / Ended. **Decision:** Rule and Result. **Action:** the field changed, record id, owner.
 
-Placement is automatic: signs keep ≥ 8 units from every rail and gate and ≥ 15 from each other, trying lateral offsets of 14, 17, 21, 26 on both sides. Layout is deterministic for a given `seed` and journey.
+Behaviour: boards for other steps float beside the route, smaller and slightly further out. The board for the step the owl is at glides in beside the hoop, grows and glows so it is readable. Boards sit left of the hoop by default (the view is framed right of centre) and fall back to the right if the left is blocked. They keep clear of rails, gates, crags and each other.
 
-Mapping customer data later: build one `ads[]` entry per (segment/offer, step) pair, set `mode: "data"` to show only those, or keep `"random"` to also scatter filler signs.
+## billboards (optional)
+```js
+billboards: {
+  enabled: true,    // false = no billboards at all
+  info: true,       // false = hide the information boards (activity data stays)
+  mode: "data",     // ad billboards: "data" = only ads that name a `step` | "random" = also scatter `count` ads along the hops
+  count: 4, seed: 11,   // random mode
+  ads: []           // optional ad billboards; empty = built-in sample ads (only used in "random" mode)
+}
+```
+**ads[]** (optional ad billboards, separate from the information boards): `step` (node id to pin beside), `side`, `brand`, `headline`, `body`, `cta`, `audience`, `theme` (hex), `image` (URL; needs CORS or a data: URL). They use the larger 9-unit ad sign and keep ≥ 8 from rails/gates and ≥ 15 from other signs.
 
 ## TYPES
 ```js

@@ -4062,11 +4062,13 @@ try {
             same depth. Omit it and the order is auto-built (shorter branches first,
             merge gates only after all their inputs have been shown).
 
-   billboards  OPTIONAL floating ad signs beside the rail (hidden in 2D view).
-     mode      "random" scatters `count` ads along the hops (seeded, stable); "data" shows only ads that name a `step`.
-     ads[]     { step?, side?, brand, headline, body, cta, audience, theme, image? }. `step` = node id: the sign is pinned beside
-               that gate (side "left"|"right", auto if omitted). Ads without a step fill the random slots. Leave ads empty for
-               built-in samples; set `enabled: false` to turn billboards off. Map your customer data to this array.
+   activity    OPTIONAL step data shown on floating INFORMATION BOARDS beside each gate (hidden in the 2D view). Keyed by node id:
+     activity: { welcome: { status, tone, fields: [[label, value]], events: [{ label, at, detail? }], payload: { key: value } } }
+     status+tone = header chip (good|warn|bad|info); fields = label/value rows (e.g. email Subject); events = timestamped rows
+     (Sent / Opened / Clicked, Submitted ...; `at` is an ISO date-time); payload = key/value block (e.g. form submission data).
+     The board for the step the owl is at swells and glows. A board shows about 7 rows; extra rows end in "+N more".
+   billboards  OPTIONAL: { enabled, info, mode, count, seed, ads[] }. Info boards come from `activity`. ads[] = optional ad billboards
+     { step?, side?, brand, headline, body, cta, audience, theme, image? }, pinned beside a step or (mode "random") scattered.
 
    Views     First-person is a chase-cam rail flight (scroll to fly). "2D side view"
             (button or V) is a top-down orthographic flowchart on a pale sky: the journey runs
@@ -4124,12 +4126,54 @@ const WORKFLOW = {
   // lane is flown first, then the ship hops to the "Yes" lane and continues to the final gate.
   tour: ["form","program","welcome","wait","opened","email2","resend","score","nurture","mql","sync","alert"],
 
-  // Billboard ads floating beside the rail (first-person view only). See the BILLBOARDS note in the header comment.
+  // Step activity shown on information boards beside each gate (first-person view). Key = node id. Every field is optional:
+  //   status/tone  chip in the board header (tone: good | warn | bad | info)
+  //   fields       [label, value] rows (e.g. email subject)        events  { label, at, detail? } rows with a timestamp (ISO string)
+  //   payload      key/value block (e.g. form submission data)
+  activity: {
+    form: { status: "Submitted", tone: "good",
+      fields: [["Form", "Request Info"]],
+      events: [{ label: "Submitted", at: "2026-03-02T09:14:07" }],
+      payload: { first_name: "Ava", last_name: "Chen", email: "ava.chen@northwind.io", company: "Northwind", job_title: "Marketing Manager" } },
+    program: { status: "Member", tone: "good",
+      fields: [["Program", "Nurture Program"], ["Status", "Member"], ["Lead source", "Web Form"]],
+      events: [{ label: "Added", at: "2026-03-02T09:14:09" }] },
+    welcome: { status: "Clicked", tone: "good",
+      fields: [["Subject", "Welcome to Northwind: your growth guide is inside"], ["Template", "Welcome v3"]],
+      events: [{ label: "Sent", at: "2026-03-02T09:15:00" }, { label: "Opened", at: "2026-03-02T09:41:12" }, { label: "Clicked", at: "2026-03-02T09:43:30", detail: "northwind.io/pricing" }] },
+    wait: { status: "3 days", tone: "info",
+      fields: [["Wait", "3 days"]],
+      events: [{ label: "Started", at: "2026-03-02T09:15:00" }, { label: "Ended", at: "2026-03-05T09:15:00" }] },
+    opened: { status: "Yes", tone: "good",
+      fields: [["Rule", "Email opened in last 3 days"], ["Result", "Yes: opened Mar 2, 9:41 AM"]] },
+    email2: { status: "Opened", tone: "good",
+      fields: [["Subject", "How Orbit cut onboarding time by 40%"], ["Asset", "Case study"]],
+      events: [{ label: "Sent", at: "2026-03-05T09:20:00" }, { label: "Opened", at: "2026-03-05T11:02:44" }] },
+    resend: { status: "Skipped", tone: "info",
+      fields: [["Reason", "Lead opened the first email"]] },
+    score: { status: "Score 62", tone: "good",
+      fields: [["Rule", "Lead Score ≥ 50"], ["Score", "62"], ["Behavior", "+34"], ["Demographic", "+28"]] },
+    mql: { status: "MQL", tone: "good",
+      fields: [["Lead status", "MQL"], ["SLA", "4 business hours"]],
+      events: [{ label: "Status set", at: "2026-03-05T11:03:10" }] },
+    sync: { status: "Synced", tone: "good",
+      fields: [["Target", "Salesforce"], ["Record", "00Q8d00001XyZab"], ["Owner", "J. Alvarez"]],
+      events: [{ label: "Synced", at: "2026-03-05T11:03:22" }] },
+    alert: { status: "Sent", tone: "good",
+      fields: [["To", "j.alvarez@northwind.io"], ["Task", "Call lead within 4 hours"]],
+      events: [{ label: "Alert sent", at: "2026-03-05T11:03:30" }] },
+    nurture: { status: "Skipped", tone: "info",
+      fields: [["Reason", "Score was 50 or above"]] }
+  },
+
+  // Billboards. Information boards (above) appear automatically beside every step that has activity data; `info: false` hides them.
+  // Optional ad billboards: list them in ads[] (pin with `step`) or set mode "random" to scatter them. See the header comment.
   billboards: {
-    mode: "random",      // "random" = scatter ads along the journey (plus any ads pinned to a step) | "data" = only ads that have a step
-    count: 4,            // random mode: how many billboards to scatter
-    seed: 11,            // random mode: change for a different (but stable) layout
-    ads: []              // empty = built-in sample ads. Example: { step: "welcome", brand: "Acme", headline: "...", body: "...", cta: "Buy now", theme: "#4f46e5", audience: "New leads", side: "left", image: "https://..." }
+    enabled: true,
+    info: true,
+    mode: "data",        // ads: "data" = only ads that name a step | "random" = also scatter `count` ads along the journey
+    count: 4, seed: 11,  // random mode
+    ads: []              // empty = built-in sample ads (only used in "random" mode)
   }
 };
 
@@ -4744,7 +4788,7 @@ for (let i = 0; i < N - 1; i++) {
 }
 const avgSeg = segs.reduce((s, x) => s + x.curve.getLength(), 0) / segs.length;
 
-/* ---------- billboard ads: floating signs beside the rail ----------
+/* ---------- billboards: floating signs beside the rail (see the information boards below) ----------
    Config lives in WORKFLOW.billboards. Ads with a `step` are pinned next to that step's gate; the rest are scattered at
    random (seeded, so the layout is stable) along the hops between steps. Hidden in the 2D map view. */
 const SAMPLE_ADS = [
@@ -4780,25 +4824,83 @@ function drawAdPoster(ad, tex) {
   if (ad.image) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { g.save(); g.beginPath(); g.roundRect(W - 400, 110, 340, 340, 28); g.clip(); const s = Math.max(340 / im.width, 340 / im.height); g.drawImage(im, W - 400 + (340 - im.width * s) / 2, 110 + (340 - im.height * s) / 2, im.width * s, im.height * s); g.restore(); if (tex) tex.needsUpdate = true; }; im.src = ad.image; }
   return c;
 }
-function makeBillboard(ad) {
-  const g = new THREE.Group(), th = new THREE.Color(ad.theme || '#4f46e5');
-  const tex = new THREE.CanvasTexture(drawAdPoster(ad, null)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  if (ad.image) tex.image = drawAdPoster(ad, tex);                              // re-draw so the image can update this texture once loaded
-  const pw = 9, ph = pw * 576 / 1024, face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+/* ---------- information boards: one floating board per step that has activity data (WORKFLOW.activity[nodeId]) ---------- */
+const TONES = { good: '#22c55e', warn: '#f59e0b', bad: '#ef4444', info: '#38bdf8' };
+function fmtTime(at) { const d = new Date(at); return isNaN(d) ? String(at) : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+function drawInfoBoard(n, a, stepNo) {
+  const W = 896, H = 560, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const T = TYPES[n.type] || { name: n.type || 'Step', color: '#6366f1' }, col = new THREE.Color(T.color), colS = col.getStyle(), colD = col.clone().multiplyScalar(0.5).getStyle();
+  const SANS = 'Inter, system-ui, -apple-system, Segoe UI, sans-serif', MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#111a30'); bg.addColorStop(1, '#0b1224'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const hd = g.createLinearGradient(0, 0, W, 0); hd.addColorStop(0, colD); hd.addColorStop(1, colS); g.fillStyle = hd; g.fillRect(0, 0, W, 104);
+  g.strokeStyle = colS; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(58, 52, 32, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 34px ' + SANS; g.fillText(String(stepNo), 58, 54);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  let fs = 46; g.font = '800 ' + fs + 'px ' + SANS; const maxT = a.status ? 440 : 700; while (g.measureText(n.label).width > maxT && fs > 28) { fs -= 2; g.font = '800 ' + fs + 'px ' + SANS; }
+  g.fillText(n.label, 108, 56); g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = '700 20px ' + SANS; g.fillText(String(T.name).toUpperCase() + ' · STEP ACTIVITY', 108, 86);
+  if (a.status) {                                                                       // status chip, right side of the header
+    const tc = TONES[a.tone] || TONES.info; g.font = '800 26px ' + SANS; const tw = g.measureText(a.status).width + 44, x0 = W - 24 - tw;
+    g.fillStyle = 'rgba(8,14,30,0.78)'; g.beginPath(); g.roundRect(x0, 28, tw, 48, 24); g.fill(); g.strokeStyle = tc; g.lineWidth = 3; g.stroke();
+    g.fillStyle = tc; g.fillText(a.status, x0 + 22, 62);
+  }
+  // body: key/value fields, then timestamped events, then a payload block; stops with "+N more" when the board is full
+  const rows = [];
+  (a.fields || []).forEach(([k, v]) => rows.push({ kind: 'kv', k, v: String(v) }));
+  (a.events || []).forEach((e) => rows.push({ kind: 'ev', k: e.label, v: fmtTime(e.at), d: e.detail }));
+  const pay = a.payload ? Object.entries(a.payload) : [];
+  if (pay.length) rows.push({ kind: 'cap', k: 'PAYLOAD' }); pay.forEach(([k, v]) => rows.push({ kind: 'code', k, v: typeof v === 'object' ? JSON.stringify(v) : String(v) }));
+  const wrap = (txt, font, maxW, lines) => { g.font = font; const w = String(txt).split(/\s+/), out = []; let cur = ''; w.forEach((x) => { const t = cur ? cur + ' ' + x : x; if (g.measureText(t).width > maxW && cur) { out.push(cur); cur = x; } else cur = t; }); if (cur) out.push(cur); if (out.length > lines) { out.length = lines; out[lines - 1] = out[lines - 1].replace(/.{0,2}$/, '…'); } return out; };
+  let y = 138; const yMax = H - 26;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.kind === 'kv') {
+      const lines = wrap(r.v, '700 32px ' + SANS, 560, 2), h = 16 + lines.length * 38;
+      if (y + h > yMax) { g.fillStyle = '#8fa0c8'; g.font = '600 22px ' + SANS; g.fillText('+' + (rows.length - i) + ' more', 36, y + 20); break; }
+      g.fillStyle = '#8fa0c8'; g.font = '700 22px ' + SANS; g.fillText(String(r.k).toUpperCase(), 36, y + 30);
+      g.fillStyle = '#f1f5ff'; g.font = '700 32px ' + SANS; lines.forEach((l, j) => g.fillText(l, 280, y + 32 + j * 38)); y += h;
+    } else if (r.kind === 'ev') {
+      const h = r.d ? 84 : 56;
+      if (y + h > yMax) { g.fillStyle = '#8fa0c8'; g.font = '600 22px ' + SANS; g.fillText('+' + (rows.length - i) + ' more', 36, y + 20); break; }
+      g.fillStyle = colS; g.beginPath(); g.arc(50, y + 22, 8, 0, 7); g.fill();
+      g.fillStyle = '#f1f5ff'; g.font = '700 32px ' + SANS; g.fillText(r.k, 76, y + 32);
+      g.textAlign = 'right'; g.fillStyle = '#c7d2fe'; g.font = '600 31px ' + SANS; g.fillText(r.v, W - 36, y + 32); g.textAlign = 'left';
+      if (r.d) { g.fillStyle = '#8fa0c8'; g.font = '500 24px ' + SANS; g.fillText(r.d, 76, y + 62); } y += h;
+    } else if (r.kind === 'cap') {
+      if (y + 44 > yMax) break;
+      g.fillStyle = '#8fa0c8'; g.font = '700 20px ' + SANS; g.fillText('PAYLOAD', 36, y + 28); g.fillStyle = 'rgba(143,160,200,0.35)'; g.fillRect(150, y + 22, W - 186, 2); y += 42;
+    } else {
+      const h = 38;
+      if (y + h > yMax) { g.fillStyle = '#8fa0c8'; g.font = '600 22px ' + SANS; g.fillText('+' + (rows.length - i) + ' more', 36, y + 20); break; }
+      g.font = '600 26px ' + MONO; g.fillStyle = '#7dd3fc'; const kw = g.measureText(r.k + ': ').width; g.fillText(r.k + ':', 36, y + 28);
+      g.fillStyle = '#e2e8f0'; let v = r.v; while (g.measureText(v).width > W - 36 - 36 - kw - 8 && v.length > 4) v = v.slice(0, -2); if (v !== r.v) v = v.slice(0, -1) + '…'; g.fillText(v, 36 + kw + 8, y + 28); y += h;
+    }
+  }
+  return c;
+}
+function makeBoard(canvas, theme, pw, ph) {                                       // floating sign: framed two-sided panel, glow, hover thrusters
+  const g = new THREE.Group(), th = new THREE.Color(theme);
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; g.userData.tex = tex;
+  const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
   const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); front.position.z = 0.1;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), face); back.rotation.y = Math.PI; back.position.z = -0.1;   // readable from either side
   const frameGeo = new THREE.BoxGeometry(pw + 0.45, ph + 0.45, 0.16);
   const frame = new THREE.Mesh(frameGeo, new THREE.MeshStandardMaterial({ color: '#1b2236', roughness: 0.5, metalness: 0.3, emissive: th, emissiveIntensity: 0.25 }));
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(frameGeo), new THREE.LineBasicMaterial({ color: th.clone().lerp(new THREE.Color('#fff'), 0.5) }));
   g.add(frame, edge, front, back);
-  [-1, 1].forEach((sx) => {                                                       // little hover thrusters under the sign
+  [-1, 1].forEach((sx) => {
     const th2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.5, 10), new THREE.MeshStandardMaterial({ color: '#2a3350', roughness: 0.5, metalness: 0.4 }));
     th2.position.set(sx * pw * 0.32, -ph / 2 - 0.45, 0); g.add(th2);
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), new THREE.MeshBasicMaterial({ color: th.clone().lerp(new THREE.Color('#fff'), 0.4), transparent: true, opacity: 0.8 }));
     flame.rotation.x = Math.PI; flame.position.set(sx * pw * 0.32, -ph / 2 - 1.05, 0); g.add(flame);
   });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(pw * 1.7, ph * 1.9), new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: th, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.position.z = -0.3; g.add(glow);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(pw * 1.7, ph * 1.9), new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: th, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.position.z = -0.3; g.add(glow); g.userData.glow = glow;
+  return g;
+}
+function makeAdBoard(ad) {
+  const pw = 9, g = makeBoard(drawAdPoster(ad, null), ad.theme || '#4f46e5', pw, pw * 576 / 1024);
+  if (ad.image) g.userData.tex.image = drawAdPoster(ad, g.userData.tex);          // re-draw so the image can update the texture once loaded
   return g;
 }
 (function placeBillboards() {
@@ -4806,33 +4908,45 @@ function makeBillboard(ad) {
   if (BB.enabled === false) return;
   const rr = rng(BB.seed || 11), pool = (BB.ads && BB.ads.length) ? BB.ads : SAMPLE_ADS;
   const railPts = segs.flatMap((s) => s.curve.getPoints(24));
-  const free = (x, z, d) => railPts.every((q) => Math.hypot(q.x - x, q.z - z) >= d) && G.nodes.every((n) => Math.hypot(n.pos.x - x, n.pos.z - z) >= d + 1)
-    && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= 15)
+  const free = (x, z, d, gap) => railPts.every((q) => Math.hypot(q.x - x, q.z - z) >= d) && G.nodes.every((n) => Math.hypot(n.pos.x - x, n.pos.z - z) >= d + 1)
+    && billboards.every((b) => Math.hypot(b.g.position.x - x, b.g.position.z - z) >= gap)
     && peakList.every((c) => Math.hypot(c.m.position.x - x, c.m.position.z - z) >= 16);   // keep signs off the goat crags
-  const spot = (P, side0, dz) => { for (const off of [14, 17, 21, 26]) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, 8)) return { x, z, sd }; } return null; };
-  const add = (ad, P, side0, dz) => {
-    const s = spot(P, side0, dz); if (!s) return;
-    const g = makeBillboard(ad); g.position.set(s.x, P.y + 2.4, s.z); g.rotation.y = -s.sd * 0.4; scene.add(g);
-    billboards.push({ g, y: g.position.y, ph: rr() * 6.28, ad });
-  };
-  const rest = [];
-  pool.forEach((ad) => {                                                           // ads mapped to a step: pinned beside that gate
-    const n = ad.step ? G.byId.get(ad.step) : null;
-    if (n) add(ad, n.pos, ad.side === 'left' ? -1 : ad.side === 'right' ? 1 : (rr() < 0.5 ? 1 : -1), -7); else if (!ad.step) rest.push(ad);
+  const spot = (P, side0, dz, offs, d, gap) => { for (const off of offs) for (const sd of [side0, -side0]) { const x = P.x + sd * off, z = P.z + dz; if (free(x, z, d, gap)) return { x, z, sd }; } return null; };
+  const put = (g, s, y, extra) => { g.position.set(s.x, y, s.z); g.rotation.y = -s.sd * 0.3; scene.add(g); billboards.push({ g, y, x: s.x, z: s.z, sd: s.sd, ph: rr() * 6.28, k: 0, ...extra }); };
+
+  // 1) information boards: one beside each step that has activity data
+  const act = WORKFLOW.activity || {};
+  if (BB.info !== false) G.tour.forEach((n, i) => {
+    const a = act[n.id]; if (!a) return;
+    const pw = 6.4, ph = pw * 560 / 896, side0 = -1;   // left of the hoop: the first-person view is framed right of centre, so the left has the room (falls back to the right if blocked)
+    const s = spot(n.pos, side0, -6, [8.8, 11, 14, 17], 5.4, 8); if (!s) return;
+    put(makeBoard(drawInfoBoard(n, a, i + 1), (TYPES[n.type] || {}).color || '#6366f1', pw, ph), s, n.pos.y + 1.2, { step: i, info: true, rx: n.pos.x + s.sd * 7.4, rz: n.pos.z - 4, ry: n.pos.y + 2.5 });   // rx/rz: reading pose beside the hoop
   });
-  if (BB.mode === 'data') return;                                                   // data mode: only mapped ads
-  const hops = Array.from({ length: N - 1 }, (_, i) => i).sort(() => rr() - 0.5);
-  const want = Math.min(BB.count != null ? BB.count : 4, hops.length);
-  for (let k = 0; k < want; k++) {                                                  // random mode: scatter along the hops
+
+  // 2) optional ad billboards (billboards.ads): pinned to a step, or scattered at random in mode "random"
+  const rest = [];
+  pool.forEach((ad) => {
+    const n = ad.step ? G.byId.get(ad.step) : null;
+    if (n) { const s = spot(n.pos, ad.side === 'left' ? -1 : ad.side === 'right' ? 1 : (rr() < 0.5 ? 1 : -1), -7, [14, 17, 21, 26], 8, 15); if (s) put(makeAdBoard(ad), s, n.pos.y + 2.4, { ad }); }
+    else if (!ad.step) rest.push(ad);
+  });
+  if (BB.mode !== 'random') return;
+  const hops = Array.from({ length: N - 1 }, (_, i) => i).sort(() => rr() - 0.5), want = Math.min(BB.count != null ? BB.count : 4, hops.length);
+  for (let k = 0; k < want; k++) {
     const ad = rest.length ? rest[Math.floor(rr() * rest.length)] : pool[Math.floor(rr() * pool.length)];
-    const P = segs[hops[k]].curve.getPoint(0.35 + rr() * 0.3);
-    add(ad, P, rr() < 0.5 ? 1 : -1, 0);
+    const P = segs[hops[k]].curve.getPoint(0.35 + rr() * 0.3), s = spot(P, rr() < 0.5 ? 1 : -1, 0, [14, 17, 21, 26], 8, 15);
+    if (s) put(makeAdBoard(ad), s, P.y + 2.4, { ad });
   }
 })();
-function tickBillboards(time, blend) {
+function tickBillboards(time, blend, dt) {
   billboards.forEach((b) => {
     b.g.visible = blend < 0.4;
-    b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.22; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.012;
+    if (b.info) {                                                                       // the board for the step the owl is at glides beside the hoop, grows and glows so it can be read
+      const on = Math.abs(sEff - b.step) < 0.5 ? 1 : 0, t = b.k += (on - b.k) * (1 - Math.exp(-dt * 3.5)), e = t * t * (3 - 2 * t);
+      b.g.position.x = b.x + (b.rx - b.x) * e; b.g.position.z = b.z + (b.rz - b.z) * e; b.yy = b.y + (b.ry - b.y) * e;
+      b.g.scale.setScalar(0.92 + 0.16 * e); b.g.rotation.y = -b.sd * (0.3 - 0.1 * e); b.g.userData.glow.material.opacity = 0.28 + 0.3 * e;
+    }
+    b.g.position.y = (b.yy != null ? b.yy : b.y) + Math.sin(time * 0.8 + b.ph) * 0.2; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.01;
   });
 }
 
@@ -5785,7 +5899,7 @@ function frame() {
 
   // environment: sky follows the camera and cross-fades to a pale flat sky in 2D; peaks flatten away
   sky.position.copy(camera.position); skyMat.uniforms.uMap.value = blend;
-  tickBillboards(time, blend);
+  tickBillboards(time, blend, dt);
   tickGoats(dt, time, blend);
   mountains.scale.y = Math.max(0.001, 1 - blend * 1.05); mountains.visible = blend < 0.97;
   const envA = 1 - clamp(blend * 1.15);
