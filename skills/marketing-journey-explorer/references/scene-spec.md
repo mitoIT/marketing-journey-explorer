@@ -1,4 +1,4 @@
-# Scene spec: clouds, crags and mountain goats (current: v0.13.1)
+# Scene spec: clouds, crags and mountain goats (current: v0.14.0)
 
 Source: the "low-poly snowcapped peaks", "volumetric-looking clouds" and "mountain goats" sections of `assets/journey-template.html`. All procedural, no external assets.
 
@@ -62,3 +62,23 @@ Because a load that never finishes cannot be debugged remotely, the page now deg
 - **Per-feature guards:** boards, goats, ambient owls and the perch branches run through `guard(name, fn)` each frame, which disables that one feature after an error and logs a warning, so the render loop keeps going; cloud and branch construction and `buildBoardLayout()` are wrapped in try/catch.
 - **WebGL context loss** (iOS drops the context under memory pressure): after 4 s without a restore the card "The graphics context was lost" appears. The boot card is re-attached to the page if it was already removed, so late errors are always visible.
 - Syntax is checked as ES2019 and no runtime API newer than iOS 15 is used at load; `roundRect` and `flatMap` are polyfilled.
+
+## Performance pass (v0.14.0)
+Measured with `window.__journey.census` (visible renderables per feature), `.gpu` (draw calls, triangles, textures, geometries, programs), `.perf` (CPU ms of the update half of a frame) and `window.__stages` (startup stages), in Chromium (desktop 1200×750, and the iPhone 14 profile). Draw calls, first view, before → after:
+
+| tier | draw calls | textures | geometries |
+|---|---|---|---|
+| high (0) | 1224 → 509 | 57 → 22 | 937 → 406 |
+| mid (1) | 951 → 398 | 43 → 20 | 789 → 330 |
+| low (2) | 543 → 218 | 29 → 20 | 453 → 177 |
+| phone (3) | 374 → 113 | 12 → 13 | 327 → 93 |
+
+What changed:
+- **`mergeGroup(root, unify?)`** bakes the static meshes of a rigid part into one mesh per material (or a single vertex-coloured mesh). Owls: wing tips (18 primaries → 2), tail (9 → 1), ear tufts, eyes+beak (9 → 3), each foot (9 → 3): about 96 meshes → 34 per owl. Goats: about 27 → 10 each (body, head, each lower leg vertex-coloured; upper legs stay single meshes). Perch branches: 54 → 4. Holograms: 8 → 6.
+- **Shared owl assets:** textures, bump map and materials are built once (`owlAssets`) and reused by the hero and all ambient owls.
+- **Branches** are only in the frame within 2.6 steps of the start / 3.6 of the end.
+- **Gate and rail culling:** in first-person, gates, rail tubes, cones and their labels farther than `gateWin` steps from the owl are hidden (7 / 6 / 5 / 4 by tier); the 2D view always shows everything.
+- **Instanced clouds:** every cloud puff is a camera-facing quad in two instanced draws (far layer `renderOrder` -10 for sea and cirrus, near layer +10 for mid and near clouds) from one 3×2 texture atlas, with a billboard vertex shader, exponential fog matching the scene (`1 - exp(-d²·z²)`), tone mapping and colour-space output. Puffs are re-sorted back-to-front every 8 frames. Replaces ~310 `Sprite`s on the high tier. The random sequence is unchanged, so the cloud layout is the same.
+- **Async shader compile:** `renderer.compileAsync(scene, camera)` runs before the first frame where the browser supports parallel shader compilation (the slow part on iPhones), and the loading card is removed only after a frame has really been drawn (4 s fallback).
+- Triangle counts are unchanged except for the culled gates; the feather geometry is the same.
+Not done (candidates): FXAA on tiers without MSAA, merging the remaining per-gate meshes, instancing the ambient owls' feather rows, minifying the app script.

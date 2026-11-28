@@ -322,7 +322,8 @@
     } catch (e) { return false; }
   }
   var stage = 'starting';
-  window.__bootStage = function (n) { stage = n; };
+  window.__stages = [];
+  window.__bootStage = function (n) { stage = n; window.__stages.push([n, Math.round(performance.now())]); };   // debug: where startup time goes
   var lite = function () { location.href = location.pathname + '?quality=phone&safe=1' + location.hash; };
   setTimeout(function () {                                   // still on the loading screen after a while: offer the light version
     if (shown || !boot) return;
@@ -4362,26 +4363,26 @@ function detectStartTier() {
 }
 const QUALITY_TIERS = [
   { pr: () => Math.min(devicePixelRatio || 1, 2), aa: true, fog: 0.0016, tone: true,
-    clouds: { sea: 15, mid: 20, near: 14, high: 7 }, cloudPuff: 1, ambient: 5, owlLite: false, boardScale: 1, boardWin: [4.5, 6.5], aniso: 8, fpsCap: 0,
+    clouds: { sea: 15, mid: 20, near: 14, high: 7 }, cloudPuff: 1, ambient: 5, owlLite: false, boardScale: 1, boardWin: [4.5, 6.5], gateWin: 7, aniso: 8, fpsCap: 0,
     streaks: 230, motes: 260, feathers: 18, parts: 7,
     skySeg: [32, 20], peakSeg: [9, 6], peakStep: 100, peakFore: true, peakMid: true,
     ring: [14, 72], outer: [8, 96], film: 40, arc: [6, 28],
     tube: [96, 8], cone: 14, clock: 40, particleSeg: [10, 10], rounded: 4 },
   { pr: () => Math.min(devicePixelRatio || 1, 1.5), aa: false, fog: 0.0012, tone: true,
-    clouds: { sea: 8, mid: 10, near: 6, high: 4 }, cloudPuff: 0.6, ambient: 3, owlLite: false, boardScale: 0.75, boardWin: [4, 5.5], aniso: 4, fpsCap: 0,
+    clouds: { sea: 8, mid: 10, near: 6, high: 4 }, cloudPuff: 0.6, ambient: 3, owlLite: false, boardScale: 0.75, boardWin: [4, 5.5], gateWin: 6, aniso: 4, fpsCap: 0,
     streaks: 80, motes: 90, feathers: 7, parts: 4,
     skySeg: [20, 12], peakSeg: [7, 4], peakStep: 140, peakFore: true, peakMid: true,
     ring: [10, 40], outer: [6, 48], film: 24, arc: [5, 16],
     tube: [48, 6], cone: 8, clock: 20, particleSeg: [6, 6], rounded: 2 },
   { pr: () => Math.min(devicePixelRatio || 1, 1.15), aa: false, fog: 0, tone: false,
-    clouds: { sea: 5, mid: 6, near: 3, high: 0 }, cloudPuff: 0.5, ambient: 1, owlLite: true, boardScale: 0.6, boardWin: [3.2, 4.5], aniso: 2, fpsCap: 0,
+    clouds: { sea: 5, mid: 6, near: 3, high: 0 }, cloudPuff: 0.5, ambient: 1, owlLite: true, boardScale: 0.6, boardWin: [3.2, 4.5], gateWin: 5, aniso: 2, fpsCap: 0,
     streaks: 36, motes: 40, feathers: 3, parts: 3,
     skySeg: [16, 10], peakSeg: [6, 3], peakStep: 180, peakFore: false, peakMid: true,
     ring: [8, 28], outer: [5, 32], film: 16, arc: [4, 12],
     tube: [32, 5], cone: 6, clock: 16, particleSeg: [5, 5], rounded: 1 },
   // phones (iPhone Safari etc.): small render target, few clouds, no crags/goats/ambient owls, light owl model, small lazy info boards, 30 fps
   { pr: () => Math.min(devicePixelRatio || 1, 1.25), aa: false, fog: 0, tone: false,
-    clouds: { sea: 4, mid: 4, near: 2, high: 0 }, cloudPuff: 0.5, ambient: 0, owlLite: true, boardScale: 0.75, boardWin: [3, 4], aniso: 1, fpsCap: 30,
+    clouds: { sea: 4, mid: 4, near: 2, high: 0 }, cloudPuff: 0.5, ambient: 0, owlLite: true, boardScale: 0.75, boardWin: [3, 4], gateWin: 4, aniso: 1, fpsCap: 30,
     streaks: 24, motes: 24, feathers: 2, parts: 2,
     skySeg: [12, 8], peakSeg: [5, 3], peakStep: 240, peakFore: false, peakMid: true,
     ring: [6, 20], outer: [4, 24], film: 12, arc: [3, 8],
@@ -4564,19 +4565,84 @@ const CLOUD_KINDS = {
   high: { n: QT.clouds.high, y: [62, 120],  x: [0, 260],  size: [90, 160], puffs: 3, vz: [0.6, 1.3], op: 0.5, tex: 'wisp', flat: 0.34 }                                    // wispy cirrus streaks high up
 };
 const clouds = []; const cr = rng(77);
+/* All cloud puffs are drawn as camera-facing quads in two instanced draw calls (far layer: sea + cirrus, near layer: mid + near)
+   from one texture atlas, instead of one Sprite (= one draw call, one material) per puff. */
+const CLOUD_ATLAS = (() => {
+  const S = 384, c = document.createElement('canvas'); c.width = S * 3; c.height = S * 2; const x = c.getContext('2d');
+  CLOUD_TEX.cu.concat(CLOUD_TEX.wisp).forEach((t, k) => x.drawImage(t.image, (k % 3) * S, Math.floor(k / 3) * S));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; return t;
+})();
+const farPuffs = [], nearPuffs = [];
 try { Object.entries(CLOUD_KINDS).forEach(([kind, K]) => {
   for (let i = 0; i < K.n; i++) {
-    const g = new THREE.Group(), size = K.size[0] + cr() * (K.size[1] - K.size[0]), sprites = [], texs = CLOUD_TEX[K.tex];
+    const size = K.size[0] + cr() * (K.size[1] - K.size[0]), puffs = [], nt = CLOUD_TEX[K.tex].length;
     for (let j = 0; j < K.puffs; j++) {
       const oy = (cr() - 0.25) * size * 0.34, low = oy < 0, shade = 0.94 + cr() * 0.06;
-      const m = new THREE.SpriteMaterial({ map: texs[(i + j) % texs.length], color: new THREE.Color(low ? '#cdd8ee' : '#fff4e4').multiplyScalar(shade), transparent: true, opacity: 0, depthWrite: false, rotation: (cr() - 0.5) * (K.tex === 'wisp' ? 0.25 : 0.5) });
-      const sp = new THREE.Sprite(m); sp.position.set((cr() - 0.5) * size * 1.5, oy, (cr() - 0.5) * size * 0.4);
-      sp.scale.setScalar(size * (0.75 + cr() * 0.55)); sp.scale.y *= K.flat || 0.72; g.add(sp); sprites.push(sp);
+      const rot = (cr() - 0.5) * (K.tex === 'wisp' ? 0.25 : 0.5);
+      const dx = (cr() - 0.5) * size * 1.5, dz = (cr() - 0.5) * size * 0.4, sz = size * (0.75 + cr() * 0.55);
+      puffs.push({ dx, dy: oy, dz, sx: sz, sy: sz * (K.flat || 0.72), rot, col: new THREE.Color(low ? '#cdd8ee' : '#fff4e4').multiplyScalar(shade), tex: (K.tex === 'wisp' ? 4 : 0) + ((i + j) % nt) });
     }
-    const o = { g, kind, K, sprites, vx: (cr() - 0.5) * 1.6, vz: K.vz[0] + cr() * (K.vz[1] - K.vz[0]), size };
-    placeCloud(o, true); scene.add(g); clouds.push(o);
+    const o = { g: new THREE.Group(), kind, K, puffs, vx: (cr() - 0.5) * 1.6, vz: K.vz[0] + cr() * (K.vz[1] - K.vz[0]), size, edge: 0 };
+    placeCloud(o, true); clouds.push(o);
+    puffs.forEach((q) => { q.o = o; (kind === 'sea' || kind === 'high' ? farPuffs : nearPuffs).push(q); });
   }
 }); } catch (e) { console.warn('clouds disabled', e); }
+const CLOUD_VS = `
+  attribute vec3 iCenter; attribute vec2 iSize; attribute float iRot; attribute vec3 iColor; attribute float iAlpha; attribute vec4 iUV;
+  varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vDepth;
+  void main() {
+    vec4 mv = viewMatrix * vec4(iCenter, 1.0);
+    vec2 p = position.xy * iSize; float c = cos(iRot), s = sin(iRot);
+    p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+    mv.xy += p; vDepth = -mv.z; vUv = iUV.xy + uv * iUV.zw; vCol = iColor; vA = iAlpha;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const CLOUD_FS = `
+  uniform sampler2D map; uniform vec3 fogColor; uniform float fogDensity;
+  varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vDepth;
+  void main() {
+    if (vA < 0.004) discard;
+    vec4 t = texture2D(map, vUv);
+    vec3 col = t.rgb * vCol;
+    float f = 1.0 - exp(-fogDensity * fogDensity * vDepth * vDepth);
+    gl_FragColor = vec4(mix(col, fogColor, f), t.a * vA);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+function makeCloudLayer(list, order) {
+  const n = Math.max(list.length, 1), quad = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
+  const A = (sz) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * sz), sz); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const at = { iCenter: A(3), iSize: A(2), iRot: A(1), iColor: A(3), iAlpha: A(1), iUV: A(4) };
+  Object.keys(at).forEach((k) => geo.setAttribute(k, at[k]));
+  geo.instanceCount = 0;
+  const mat = new THREE.ShaderMaterial({ vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { map: { value: CLOUD_ATLAS }, fogColor: { value: new THREE.Color(FOG_COL) }, fogDensity: { value: 0 } } });
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = order; mesh.name = 'cloud layer'; scene.add(mesh);
+  return { list, at, geo, mat, mesh, order: list.map((_, i) => i), frame: 0 };
+}
+const cloudFar = makeCloudLayer(farPuffs, -10), cloudNear = makeCloudLayer(nearPuffs, 10);
+const _cw = V3();
+function updateCloudLayer(L, show) {                                          // write every live puff in back-to-front order
+  L.mesh.visible = show && L.list.length > 0; if (!L.mesh.visible) return;
+  L.mat.uniforms.fogDensity.value = scene.fog ? scene.fog.density : 0;
+  if ((L.frame++ & 7) === 0) {                                                // re-sort by distance from the camera every 8 frames
+    const d = L.list.map((q) => { const p = q.o.g.position; return (p.x + q.dx - camera.position.x) ** 2 + (p.y + q.dy - camera.position.y) ** 2 + (p.z + q.dz - camera.position.z) ** 2; });
+    L.order.sort((a, b) => d[b] - d[a]);
+  }
+  const a = L.at; let n = 0;
+  for (let k = 0; k < L.order.length; k++) {
+    const q = L.list[L.order[k]], al = q.o.edge; if (al <= 0.004) continue;
+    const p = q.o.g.position, c = a.iCenter.array, u = q.tex % 3, v = Math.floor(q.tex / 3);
+    c[n * 3] = p.x + q.dx; c[n * 3 + 1] = p.y + q.dy; c[n * 3 + 2] = p.z + q.dz;
+    a.iSize.array[n * 2] = q.sx; a.iSize.array[n * 2 + 1] = q.sy; a.iRot.array[n] = q.rot;
+    a.iColor.array[n * 3] = q.col.r; a.iColor.array[n * 3 + 1] = q.col.g; a.iColor.array[n * 3 + 2] = q.col.b; a.iAlpha.array[n] = al;
+    a.iUV.array[n * 4] = u / 3; a.iUV.array[n * 4 + 1] = 1 - (v + 1) / 2; a.iUV.array[n * 4 + 2] = 1 / 3; a.iUV.array[n * 4 + 3] = 1 / 2;
+    n++;
+  }
+  Object.keys(a).forEach((k) => { a[k].needsUpdate = true; });
+  L.geo.instanceCount = n;
+}
 function placeCloud(o, any) {
   const K = o.K, sd = cr() < 0.5 ? -1 : 1;
   o.g.position.x = (K.x[0] + cr() * (K.x[1] - K.x[0])) * (K.x[0] === 0 ? (cr() < 0.5 ? -1 : 1) : sd);
@@ -4616,6 +4682,9 @@ function makeGoat() {                                  // faces +z, feet on y = 
     const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.05, 0.1), M.dark); hoof.position.set(0, -0.29, 0.015); knee.add(hoof);
     legs.push({ up, knee, off });
   });
+  // fewer draw calls: body, head and each lower leg become one vertex-coloured mesh (≈27 meshes → 10)
+  const vc = goatMats.vc || (goatMats.vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, fog: false }));
+  body.remove(head); mergeGroup(body, vc); body.add(head); mergeGroup(head, vc); legs.forEach((l) => mergeGroup(l.knee, vc));
   return { g, body, head, legs };
 }
 const goats = [], Y_UP = V3(0, 1, 0);
@@ -4639,7 +4708,7 @@ setTimeout(function placeGoats() {   // deferred like the ambient owls; skipped 
         if (i) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
       }
       if (!ok) continue;
-      const model = makeGoat(), S = 2.9 + gr() * 0.4; model.g.scale.setScalar(S); pk.m.add(model.g);
+      const model = makeGoat(); model.g.name = 'goat'; const S = 2.9 + gr() * 0.4; model.g.scale.setScalar(S); pk.m.add(model.g);
       goats.push({ ...model, peak: pk.m, P, N: Nn, cum, total: cum[n - 1], s: gr() * cum[n - 1], dir: gr() < 0.5 ? 1 : -1, wait: gr() * 3, wa: 0, phase: gr() * 6.28, S, ph: gr() * 6.28 });
     }
   });
@@ -4816,7 +4885,7 @@ G.edges.forEach((e) => {
     vertexShader: TUBE_VS, fragmentShader: TUBE_FS, transparent: true,
     uniforms: { uColor: { value: color }, uDim: { value: new THREE.Color('#6577a6') }, uLit: { value: 0 }, uTime: { value: 0 }, uLen: { value: len } }
   });
-  scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, QT.tube[0], 0.07, QT.tube[1], false), mat));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, QT.tube[0], 0.07, QT.tube[1], false), mat); scene.add(tube);
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, QT.cone), new THREE.MeshBasicMaterial({ color: '#6577a6' }));
   const tu = 0.78; cone.position.copy(curve.getPoint(tu));
   cone.quaternion.setFromUnitVectors(V3(0, 1, 0), curve.getTangent(tu).normalize()); scene.add(cone);
@@ -4827,7 +4896,7 @@ G.edges.forEach((e) => {
     if (e.color) el.style.setProperty('--ecol', e.color);
     lab = new CSS2DObject(el); lab.position.copy(curve.getPoint(0.5)).add(V3(0, 1.1, 0)); scene.add(lab);
   }
-  edgeObjs.push({ e, curve, mat, cone, color, lab, len });
+  edgeObjs.push({ e, curve, mat, cone, color, lab, len, tube });
 });
 const particles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.14, QT.particleSeg[0], QT.particleSeg[1]), new THREE.MeshBasicMaterial({ toneMapped: false }), edgeObjs.length * PARTS);
 particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage); particles.frustumCulled = false; scene.add(particles);
@@ -5001,13 +5070,13 @@ function makeHolo(canvas, theme, pw, ph) {                                      
   const scanB = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scanMat); scanB.rotation.y = Math.PI; scanB.position.z = -0.04;
   g.add(front, back, scanF, scanB);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(pw * 1.55, ph * 1.7), new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: th, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  glow.position.z = -0.3; g.add(glow); g.userData.glow = glow;
+  glow.position.z = -0.3; g.add(glow); g.userData.glowMat = glow.material;
   const yb = -ph / 2 - 2.3;                                                       // emitter below the panel with a faint widening beam
   const beam = new THREE.Mesh(new THREE.ConeGeometry(pw * 0.3, 2.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: th.clone().lerp(white, 0.3), transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   beam.geometry.rotateX(Math.PI); beam.position.y = yb + 1.15; g.add(beam);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.68, 0.2, 16), new THREE.MeshStandardMaterial({ color: '#33415f', roughness: 0.4, metalness: 0.6, emissive: th, emissiveIntensity: 0.55 })); base.position.y = yb; g.add(base);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 6, 24), new THREE.MeshBasicMaterial({ color: th.clone().lerp(white, 0.6), toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = yb + 0.12; g.add(ring);
-  return g;
+  return mergeGroup(g);                                       // 8 meshes → 6 (front/back faces and the two scan layers share materials)
 }
 function makeAdBoard(ad, pw = 9) {
   const g = makeHolo(drawAdPoster(ad, null), ad.theme || '#4f46e5', pw, pw * 576 / 1024);
@@ -5031,7 +5100,7 @@ function materializeBoard(d) {
   const tc = (TYPES[d.n && d.n.type] || {}).color || '#6366f1';
   const g = d.info ? makeHolo(drawInfoBoard(d.n, d.a, d.step + 1), tc, d.pw, d.pw * 560 / 896)
     : d.journey ? makeHolo(drawJourneyBoard(d.n, d.a, d.step + 1), tc, d.pw, d.pw * 560 / 896) : makeAdBoard(d.ad, d.pw);
-  g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; g.visible = false; scene.add(g); d.g = g;
+  g.name = 'hologram'; g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; g.visible = false; scene.add(g); d.g = g;
   if (boardPortrait) g.traverse((o) => { if (o.material) { o.renderOrder = 20; o.material.depthTest = false; } });   // phone card: always drawn in front of the rail
 }
 function buildBoardLayout() {
@@ -5075,22 +5144,48 @@ function tickBillboards(time, blend, dt) {
     b.g.visible = blend < 0.4 && (!boardPortrait || dist < 0.8);
     if (b.info || b.journey) {                                                          // the hologram for the step the owl is at brightens a little
       const on = dist < 0.5 ? 1 : 0; b.k += (on - b.k) * (1 - Math.exp(-dt * 4));
-      b.g.scale.setScalar(0.96 + 0.06 * b.k); b.g.userData.glow.material.opacity = 0.28 + 0.3 * b.k;
+      b.g.scale.setScalar(0.96 + 0.06 * b.k); b.g.userData.glowMat.opacity = 0.28 + 0.3 * b.k;
     }
     b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.12; b.g.rotation.z = Math.sin(time * 0.55 + b.ph) * 0.008;
   });
 }
 
-/* ---------- snowy owl (procedural, semi-realistic) ----------
-   Faces -z (the flight direction). The chase camera is behind it, so back, wings and tail read first.
-   Built from: smooth underlay shapes + hundreds of real feather meshes (curved, tapered, textured
-   with generated barb/bar canvases and a bump map) laid in overlapping rows, plus a warm fresnel
-   rim glow that echoes backlit feathers. No external assets. Rig handles returned:
-   wings[] {root,mid,tip}, head, tail, feet[] (hip pivots).                                         */
-function makeOwl(lite = false, seed = 7) {          // lite = lighter model for the ambient owls (fewer feathers)
-  const owl = new THREE.Group();
-  const r = rng(seed);
-  const ASPECT = 0.5;                                   // feather geometry: length 1, width 0.5
+/* Bake the static meshes under `root` into one mesh per material (or one vertex-coloured mesh when `unify` is given) so a rigid part
+   costs one draw call instead of dozens. Transforms relative to `root` are baked in; `root` keeps its own transform and animation. */
+function mergeGeos(list) {
+  const keys = ['position', 'normal', 'uv', 'color'].filter((k) => list.every((g) => g.attributes[k])), out = new THREE.BufferGeometry();
+  keys.forEach((k) => {
+    const sz = list[0].attributes[k].itemSize, n = list.reduce((a, g) => a + g.attributes[k].count, 0), arr = new Float32Array(n * sz); let o = 0;
+    list.forEach((g) => { arr.set(g.attributes[k].array, o); o += g.attributes[k].array.length; });
+    out.setAttribute(k, new THREE.BufferAttribute(arr, sz));
+  });
+  return out;
+}
+function mergeGroup(root, unify) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), buckets = new Map(), m4 = new THREE.Matrix4();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (unify) {                                                                 // bake each part's colour into vertex colours so one material fits all
+      const c = (o.material && o.material.color) || new THREE.Color('#ffffff'), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    }
+    Object.keys(g.attributes).forEach((k) => { if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); });
+    const key = unify || o.material;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(g);
+  });
+  root.children.slice().forEach((c) => root.remove(c));
+  buckets.forEach((list, mat) => root.add(new THREE.Mesh(mergeGeos(list), mat)));
+  return root;
+}
+let OWL_ASSETS = null;
+function owlAssets() {
+  const r = rng(7);
   const BROWN = 'rgba(66,48,38,', BROWN_SOFT = 'rgba(112,88,72,';
 
   /* ---- feather textures (canvas, generated once) ---- */
@@ -5143,6 +5238,21 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
     black: new THREE.MeshStandardMaterial({ color: '#14100d', roughness: 0.35 }),
     claw: new THREE.MeshStandardMaterial({ color: '#1a1511', roughness: 0.4 }),
   };
+  mats.glint = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  return { TEX, bump, FM, under, mats };
+}
+
+/* ---------- snowy owl (procedural, semi-realistic) ----------
+   Faces -z (the flight direction). The chase camera is behind it, so back, wings and tail read first.
+   Built from: smooth underlay shapes + hundreds of real feather meshes (curved, tapered, textured
+   with generated barb/bar canvases and a bump map) laid in overlapping rows, plus a warm fresnel
+   rim glow that echoes backlit feathers. No external assets. Rig handles returned:
+   wings[] {root,mid,tip}, head, tail, feet[] (hip pivots).                                         */
+function makeOwl(lite = false, seed = 7) {          // lite = lighter model for the ambient owls (fewer feathers)
+  const owl = new THREE.Group();
+  const r = rng(seed);
+  const ASPECT = 0.5;                                   // feather geometry: length 1, width 0.5
+  const { FM, under, mats } = OWL_ASSETS || (OWL_ASSETS = owlAssets());    // textures + materials are built once and shared by every owl
 
   /* ---- feather geometry: curved, tapered, rounded tip, smooth normals; length along +x, width along z ---- */
   const featherGeo = (len, w, droop = 0.06, nl = lite ? 5 : 9, nw = lite ? 2 : 4) => {
@@ -5198,13 +5308,15 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
   coat(head, { radii: [0.48, 0.44, 0.44], count: lite ? 110 : 300, len: 0.2, tilt: 0.45, lift: 0.025, mats: { plain: FM.plain, chev: FM.chev },
     flow: (P, n) => (P.z < -0.12 ? new THREE.Vector3().subVectors(P, beakAt) : new THREE.Vector3(0, 0, 1)),
     pick: (d, rr) => { const P = new THREE.Vector3(d.x * 0.48, d.y * 0.44, d.z * 0.44); if (eyeAt.some((e) => Math.hypot(P.x - e.x, P.y - e.y) < 0.15 && P.z < -0.2)) return null; return d.y > 0.45 && rr() < 0.5 ? 'chev' : 'plain'; } });
+  const face = new THREE.Group(); head.add(face);                                 // eyes + beak: baked into 3 meshes (black / yellow / glint)
   [-1, 1].forEach((sx) => {
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 8, 18), mats.black); lid.position.set(sx * 0.2, 0.05, -0.425); head.add(lid);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), mats.eye); eye.position.set(sx * 0.2, 0.05, -0.405); eye.scale.z = 0.85; head.add(eye);
-    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10), mats.black); pup.position.set(sx * 0.2, 0.05, -0.495); head.add(pup);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); glint.position.set(sx * 0.2 + 0.03, 0.09, -0.55); head.add(glint);
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 8, 18), mats.black); lid.position.set(sx * 0.2, 0.05, -0.425); face.add(lid);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), mats.eye); eye.position.set(sx * 0.2, 0.05, -0.405); eye.scale.z = 0.85; face.add(eye);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10), mats.black); pup.position.set(sx * 0.2, 0.05, -0.495); face.add(pup);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), mats.glint); glint.position.set(sx * 0.2 + 0.03, 0.09, -0.55); face.add(glint);
   });
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 10), mats.black); beak.rotation.x = -Math.PI / 2 + 0.25; beak.position.set(0, -0.1, -0.47); head.add(beak);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 10), mats.black); beak.rotation.x = -Math.PI / 2 + 0.25; beak.position.set(0, -0.1, -0.47); face.add(beak);
+  mergeGroup(face);
 
   // pointy ear tufts: a small fan of narrow dark-tipped feathers on each side, leaning out and back
   [-1, 1].forEach((sx) => {
@@ -5213,6 +5325,7 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
       const f = new THREE.Mesh(featherGeo(len, w, 0.0, 6, 3), FM.chev);
       f.rotation.set(0.1, 0, Math.PI / 2 - sx * (0.28 + fan)); ear.add(f);
     });
+    mergeGroup(ear);
   });
 
   /* ---- wings: 3 hinged segments (root → mid → tip) so the flap ripples outward ---- */
@@ -5250,6 +5363,7 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
       const f = feather(len, 0.25, layer ? FM.spot : FM.band, 0.1);
       f.position.set(0, 0.006 + layer * 0.014, z0); f.rotation.y = -(q - 3) * 0.075 + (layer ? 0.03 : 0); f.rotation.z = (layer ? 0.04 : 0); tip.add(f);
     }
+    mergeGroup(tip);                                          // 18 primaries → 2 meshes (banded / spotted)
     shoulder.rotation.order = 'YXZ';                          // fold = roll about the span, then sweep back (see the perch pose)
     wings.push({ root, mid, tip, shoulder, sd });
   });
@@ -5260,24 +5374,25 @@ function makeOwl(lite = false, seed = 7) {          // lite = lighter model for 
     const pivot = new THREE.Group(); pivot.rotation.y = (i - 4) * 0.125; pivot.position.y = ((i % 2) * 0.012);
     const f = feather(1.05 - Math.abs(i - 4) * 0.05, 0.3, FM.tail, 0.05); f.rotation.y = -Math.PI / 2; pivot.add(f); tail.add(pivot);
   }
+  mergeGroup(tail);                                           // 9 tail feathers → 1 mesh
 
   /* ---- feathered legs + dark talons. Hanging down when hovering, swept back with claws up when moving ---- */
   const feet = [];
   [-1, 1].forEach((sx) => {
     const hip = new THREE.Group(); hip.position.set(sx * 0.17, -0.38, 0.15); owl.add(hip);
     const leg = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 3), under); leg.scale.set(0.9, 2.1, 1.1); leg.position.y = -0.22; hip.add(leg);
-    const leg2 = new THREE.Mesh(unitFeather, FM.plain); // a few shaggy leg feathers
     for (let k = 0; k < 5; k++) { const lf = new THREE.Mesh(unitFeather, FM.plain); lf.scale.set(0.34, 1, 0.34 / ASPECT * 0.7); lf.position.set(0, -0.05 - k * 0.07, (k % 2 ? 1 : -1) * 0.06); lf.rotation.set(0, (k % 2 ? 1 : -1) * 0.5, -Math.PI / 2 + 0.2); hip.add(lf); }
     for (let t = -1; t <= 1; t++) {
       const toe = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.24, 8), mats.claw); toe.position.set(t * 0.07, -0.5, -0.08); toe.rotation.x = Math.PI + 0.9; toe.rotation.z = -t * 0.25; hip.add(toe);
     }
+    mergeGroup(hip);                                          // leg + tufts + talons → 3 meshes
     feet.push(hip);
   });
   owl.scale.setScalar(0.55);                                 // half the original size
   return { owl, wings, head, tail, feet };
 }
 window.__bootStage && window.__bootStage('owl');
-const OWL = makeOwl(!!QT.owlLite);
+const OWL = makeOwl(!!QT.owlLite); OWL.owl.name = 'hero owl';
 /* ---------- ambient owls: other snowy owls that fly through the scene at random (lighter model, fewer feathers) ----------
    Each one spawns now and then relative to the hero owl's view, flies a pass (toward the camera, away along the route or
    crossing it high/low), weaving and gliding, then despawns. Count is capped by the quality tier; hidden in the 2D view. */
@@ -5285,7 +5400,7 @@ const ambientOwls = [];
 setTimeout(function makeAmbientOwls() {   // built shortly after the first frame so the scene appears sooner
   const n = SAFE ? 0 : (QT.ambient || 0);
   for (let i = 0; i < n; i++) {
-    const o = makeOwl(true, 17 + i * 29); o.owl.visible = false; o.owl.rotation.order = 'YXZ'; scene.add(o.owl);
+    const o = makeOwl(true, 17 + i * 29); o.owl.name = 'ambient owl'; o.owl.visible = false; o.owl.rotation.order = 'YXZ'; scene.add(o.owl);
     ambientOwls.push({ ...o, on: false, wait: 3 + i * 3.5 + Math.random() * 4, v: V3(), life: 0, ph: Math.random() * 6.28, freq: 1.5 + Math.random() * 0.6, weave: Math.random() * 6.28, sc: 0.8 + Math.random() * 0.3 });
   }
 }, 700);
@@ -5320,16 +5435,16 @@ function makeBranch(seed) {
     const sp = spray(6, 1.05, 0.14, pine); sp.position.x = 1.5; pivot.add(sp); g.add(pivot);
   });
   const cluster = spray(9, 1.2, 0.16, pine); cluster.position.set(0.6, 0.18, 0); cluster.rotation.z = 1.2; g.add(cluster);   // a bushy tuft growing up near the middle
-  return g;
+  return mergeGroup(g);                                       // ~54 meshes → 4 (one per material)
 }
 const perchBranches = [];
 [G.tour[0], G.tour[G.tour.length - 1]].forEach((n, i) => {
-  let g; try { g = makeBranch(31 + i * 11); } catch (e) { console.warn('branch disabled', e); return; } g.position.set(n.pos.x, n.pos.y + PERCH_Y, n.pos.z); g.rotation.y = i ? -0.12 : 0.12; scene.add(g);
+  let g; try { g = makeBranch(31 + i * 11); } catch (e) { console.warn('branch disabled', e); return; } g.name = 'branch'; g.position.set(n.pos.x, n.pos.y + PERCH_Y, n.pos.z); g.rotation.y = i ? -0.12 : 0.12; scene.add(g);
   perchBranches.push({ g, y: g.position.y, ph: i * 2.1 });
 });
 function tickPerch(time, blend) {
-  perchBranches.forEach((b) => {
-    b.g.visible = blend < 0.5;
+  perchBranches.forEach((b, i) => {
+    b.g.visible = blend < 0.5 && (i === 0 ? sEff < 2.6 : sEff > N - 3.6);   // only built into the frame near the start / end of the journey
     b.g.position.y = b.y + Math.sin(time * 0.8 + b.ph) * 0.09; b.g.rotation.z = Math.sin(time * 0.5 + b.ph) * 0.012;   // gentle float
   });
 }
@@ -5897,7 +6012,7 @@ function applyTier(t) {
   streakGeo.setDrawRange(0, streakLive * 2);
   moteGeo.setDrawRange(0, moteLive);
   const allow = C.clouds, seen = { sea: 0, mid: 0, near: 0, high: 0 };
-  clouds.forEach((o) => { seen[o.kind]++; o.on = seen[o.kind] <= allow[o.kind]; if (!o.on) o.g.visible = false; });
+  clouds.forEach((o) => { seen[o.kind]++; o.on = seen[o.kind] <= allow[o.kind]; if (!o.on) o.edge = 0; });
   mountains.children.forEach((m) => {
     if (m.userData.opt === 'fore') m.visible = !!C.peakFore;
     else if (m.userData.opt === 'mid') m.visible = !!C.peakMid;
@@ -6002,6 +6117,7 @@ function updateWaitCD() {
 }
 
 function frame() {
+  const __t0 = performance.now();                                  // CPU time of the update half of the frame (debug: window.__journey.perf)
   const dt = Math.min(clock.getDelta(), 0.05); time += dt;
   qualityTick(dt);
   if (isPhone()) { const sh = sheetHeight(); if (sh !== Q._sh) { Q._sh = sh; syncSheetVar(); } }
@@ -6135,16 +6251,15 @@ function frame() {
   const envA = 1 - clamp(blend * 1.15);
   // clouds drift continuously (even when idle) and recycle around the owl along the rail
   clouds.forEach((o) => {
-    if (o.on === false) { o.g.visible = false; return; }
+    if (o.on === false) { o.edge = 0; return; }
     const g = o.g, ox = o.vx * dt, oz = o.vz * dt * (reduceMotion ? 0.25 : 1);
     g.position.x += ox; g.position.z += oz;
     let rel = g.position.z - shipPos.z;
     if (rel > 260) { g.position.z -= 520; placeCloud(o, false); } else if (rel < -260) { g.position.z += 520; placeCloud(o, false); }
     rel = g.position.z - shipPos.z;
-    const edge = clamp((260 - Math.abs(rel)) / 70) * envA * o.K.op;
-    for (let i = 0; i < o.sprites.length; i++) o.sprites[i].material.opacity = edge;
-    g.visible = edge > 0.01;
+    o.edge = clamp((260 - Math.abs(rel)) / 70) * envA * o.K.op;
   });
+  updateCloudLayer(cloudFar, envA > 0.02); updateCloudLayer(cloudNear, envA > 0.02);
   // snow motes + feathers wrap in a box centered ahead of the owl
   {
     const cx = shipPos.x + fwd.x * 40, cy = shipPos.y + 2, cz = shipPos.z + fwd.z * 40, hx = moteBox.x / 2, hy = moteBox.y / 2, hz = moteBox.z / 2;
@@ -6192,8 +6307,10 @@ function frame() {
   $('#hint').style.opacity = scrollY < 40 ? 1 : 0;
 
   // gate states
+  const cullFar = modeT < 0.001, GW = QT.gateWin || 6;              // first-person: gates / rails far from the owl are not drawn (the 2D view always shows everything)
   gateObjs.forEach((o) => {
     const i = o.n.idx;
+    { const vis = !cullFar || Math.abs(i - sEff) < GW; o.root.visible = vis; if (o.lab) o.lab.visible = vis; if (!vis) return; }
     const reached = clamp(sEff - i + 1), focus = clamp(1 - Math.abs(sEff - i));
     o.root.scale.setScalar(kEff);
     o.ringMat.emissiveIntensity = 0.1 + 0.35 * reached + 0.7 * focus;
@@ -6285,6 +6402,7 @@ function frame() {
   let pi = 0;
   edgeObjs.forEach((eo) => {
     const ia = eo.e.a.idx, ib = eo.e.b.idx;
+    { const vis = !cullFar || (sEff > Math.min(ia, ib) - GW && sEff < Math.max(ia, ib) + GW); eo.tube.visible = eo.cone.visible = vis; if (eo.lab) eo.lab.visible = vis; }
     const lit = ib > ia ? clamp(sEff - Math.max(ia, ib - 1)) : clamp(sEff - ia);
     eo.mat.uniforms.uLit.value = lit * 1.03; eo.mat.uniforms.uTime.value = time;
     eo.cone.material.color.set('#6577a6').lerp(eo.color, clamp((lit - 0.7) / 0.3));
@@ -6308,6 +6426,7 @@ function frame() {
   });
   particles.instanceMatrix.needsUpdate = true; if (particles.instanceColor) particles.instanceColor.needsUpdate = true;
 
+  Q.updMs = (Q.updMs || 0) + ((performance.now() - __t0) - (Q.updMs || 0)) * 0.1;
   renderer.render(scene, camera); labelRenderer.render(scene, camera);
 }
 
@@ -6329,7 +6448,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { cl
 resize();
 window.__bootStage && window.__bootStage('first frame');
 applyTier(startTier);
-requestAnimationFrame(loop);
+// Compile shader programs off the main thread where the browser allows it (parallel shader compile), so the loading card keeps animating
+// instead of the page freezing on the first frame (this is the slow part on iPhones). The card is removed only after a real frame is drawn.
+let loopStarted = false;
+function startLoop() {
+  if (loopStarted) return; loopStarted = true;
+  requestAnimationFrame(loop);
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (window.__bootReady) window.__bootReady(); }));
+}
+try { if (renderer.compileAsync) renderer.compileAsync(scene, camera).then(startLoop, startLoop); else startLoop(); } catch (e) { startLoop(); }
+setTimeout(startLoop, 4000);                                  // never wait forever for the compile
 window.__journey = {
   steps: N, tour: G.tour.map((n) => n.id),
   get step() { return curStep; }, get speed() { return speed; }, get facing() { return facing; },
@@ -6338,6 +6466,17 @@ window.__journey = {
   get ambient() { return ambientOwls.map((o) => { const nd = o.owl.position.clone().project(camera); return { on: o.on, mode: o.mode, ndc: [+nd.x.toFixed(2), +nd.y.toFixed(2), +nd.z.toFixed(3)], p: o.owl.position.toArray().map((v) => Math.round(v)) }; }); },
   spawnAmbient(i) { if (ambientOwls[i]) spawnAmbient(ambientOwls[i]); },
   get gpu() { const i = renderer.info; return { textures: i.memory.textures, geometries: i.memory.geometries, calls: i.render.calls, triangles: i.render.triangles, programs: (i.programs || []).length, pr: renderer.getPixelRatio(), size: [renderer.domElement.width, renderer.domElement.height] }; },
+  get perf() { return { updMs: +(Q.updMs || 0).toFixed(2) }; },
+  get census() {                                                                  // draw-call estimate per feature (visible renderables)
+    const out = {}; const vis = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+    scene.traverse((o) => {
+      if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine || o.isLineSegments) || !vis(o)) return;
+      let tag = null; for (let q = o; q && !tag; q = q.parent) if (q.name) tag = q.name;
+      if (!tag) tag = o.isSprite ? 'sprite(other)' : (o.parent === mountains ? 'peak' : 'other ' + o.type);
+      out[tag] = (out[tag] || 0) + 1;
+    });
+    return out;
+  },
   get pos() { return shipPos.toArray(); }, get flap() { return { amp: +0, phase: wingPhase }; }, get kEff() { return kEff; },
   get mode() { return modeTarget === 1 ? 'map' : 'fp'; }, get modeT() { return modeT; },
   get zoom() { return modeTarget === 1 ? mapZoom : fpZoom; },
@@ -6356,7 +6495,6 @@ window.__journey = {
       progress: waitCD.dur ? +Math.min(t / waitCD.dur, 1).toFixed(3) : 0, num: waitCD.shown || '', finished: waitCD.finished };
   }
 };
-  if (window.__bootReady) window.__bootReady();
 
 } catch (err) {
   var t = (err && (err.stack || err.message)) || String(err);
