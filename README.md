@@ -15,6 +15,8 @@ Ask Claude something like: "Turn this onboarding email sequence into an interact
 The page detects iPhone/Android and switches to a light profile (small render target, no goats or ambient owls, lazily built info cards, 30 fps). In portrait only the current step's information card is shown, below the ring. Append `?quality=high|mid|low|phone` to force a profile when testing.
 
 ## If it will not load
+Open the page in **Safari/Chrome from a web link**. A downloaded `.html` opened from the Files app, Quick Look or Mail is shown as a static preview that cannot run scripts, so it sits on "Loading the journey" forever (after 8 seconds the card now says so).
+
 A loading card that stays up shows the last startup step after 9 seconds and offers **Open the light version**. You can also add `?quality=phone&safe=1` to the page address. If startup fails the page retries once in that light mode before showing an error card with details.
 
 ## Layout

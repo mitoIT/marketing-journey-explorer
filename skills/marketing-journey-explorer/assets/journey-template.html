@@ -220,6 +220,11 @@
   #boot pre{margin:12px 0 0;padding:10px 12px;text-align:left;white-space:pre-wrap;word-break:break-word;
     font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;background:rgba(0,0,0,.35);
     border-radius:8px;color:#fecaca;max-height:30vh;overflow:auto;display:none}
+  /* works even when scripts cannot run (Files / Quick Look / mail previews show only this static page): appears after 8 s */
+  #boot .nojs{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:rgba(255,200,90,.12);border:1px solid rgba(255,200,90,.35);
+    color:#ffe2a8;font-size:13px;line-height:1.45;opacity:0;animation:bootnojs .4s ease 8s forwards}
+  @keyframes bootnojs{to{opacity:1}}
+  #boot.fail .nojs,#boot.ready .nojs{display:none}
   #boot.fail .spin{display:none;animation:none}
   #boot.fail pre{display:block}
   #boot.ready{opacity:0;pointer-events:none;transition:opacity .35s ease}
@@ -237,6 +242,7 @@
     <h2 id="boot-title">Loading the journey</h2>
     <p id="boot-msg">Preparing the 3D scene…</p>
     <pre id="boot-detail"></pre>
+    <p class="nojs">Still here? If this is a preview (Files, Quick Look, Mail) or scripts are turned off, it cannot run the 3D scene. Open the page in Safari, Chrome or Firefox from a web link instead.</p>
   </div>
 </div>
 
@@ -285,6 +291,7 @@
   var msg = document.getElementById('boot-msg');
   var detail = document.getElementById('boot-detail');
   var shown = false;
+  var njs = boot && boot.querySelector('.nojs'); if (njs) njs.style.display = 'none';   // scripts are running, so the "cannot run scripts" hint does not apply
   function showError(headline, text, hint) {
     if (shown && boot && boot.classList.contains('fail')) {
       if (text && detail && detail.textContent.indexOf(text) === -1) detail.textContent += '\n' + text;
